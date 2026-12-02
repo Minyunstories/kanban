@@ -52,6 +52,10 @@ export function SettingsPage({ data }: { data: KanbanSnapshot }) {
             Punkte verschwinden ins Archiv, deine eigenen Karten bleiben.
           </li>
           <li>
+            <strong>In Unity:</strong> im Package Manager „Add package from git URL“ mit <code>https://github.com/Minyunstories/Kanban.git?path=/unity</code>, dann Window → Kanban.
+            Das Fenster zeigt ein Board als andockbaren Tab und speichert Änderungen in dasselbe Repository wie die App.
+          </li>
+          <li>
             <strong>Teilen (Android):</strong> wenn die App installiert ist, im Teilen-Menü einer anderen App „Kanban“ wählen. Der Text wird zur Karte. Bilder lassen sich so leider nicht
             teilen, die fügst du in der Karte ein.
           </li>
