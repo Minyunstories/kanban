@@ -1,0 +1,475 @@
+.card-backdrop {
+  place-items: start center;
+  overflow-y: auto;
+  padding: 3rem 1rem;
+}
+
+.card-sheet {
+  position: relative;
+  width: min(720px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 1rem 1.4rem 1.2rem;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  display: grid;
+  gap: 1rem;
+}
+
+.card-sheet.dropping {
+  border-color: var(--accent);
+}
+
+.card-sheet-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: -0.6rem;
+}
+
+.card-sheet-where {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.card-sheet-where > .muted:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 40%;
+}
+
+.card-sheet-where select {
+  width: auto;
+  min-height: 34px;
+  padding: 0.2rem 0.6rem;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 10px;
+  max-width: 50%;
+}
+
+.archived-note {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0.8rem;
+  border-radius: 14px;
+  background: rgba(242, 193, 78, 0.12);
+  color: #f5d27f;
+  font-size: 14px;
+}
+
+.archived-note button {
+  margin-left: auto;
+}
+
+.card-sheet-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--text-strong);
+  background: transparent;
+  border-color: transparent;
+  padding: 0.25rem 0.5rem;
+  margin-left: -0.5rem;
+  width: calc(100% + 0.5rem);
+  resize: none;
+  overflow: hidden;
+}
+
+.card-sheet-title:hover {
+  background: var(--field);
+}
+
+.card-props {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem 1.25rem;
+}
+
+.prop {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+}
+
+.prop-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.segmented button {
+  border: 0;
+  min-height: 40px;
+  padding: 0 0.3rem;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: 11px;
+}
+
+.segmented button.on {
+  background: var(--surface-2);
+  color: var(--text-strong);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.segmented button.prio-on-1 {
+  background: rgba(255, 122, 107, 0.22);
+  color: #ffa197;
+}
+.segmented button.prio-on-2 {
+  background: rgba(255, 180, 84, 0.2);
+  color: #ffc77f;
+}
+.segmented button.prio-on-3 {
+  background: rgba(90, 169, 255, 0.2);
+  color: #8fc4ff;
+}
+
+.due-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.due-row input[type='date'] {
+  flex: 1.4;
+  min-width: 0;
+}
+
+.due-row input[type='time'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.due-check {
+  min-height: 34px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.due-text-late {
+  color: #ffa197;
+}
+.due-text-today,
+.due-text-soon {
+  color: #f5d27f;
+}
+.due-text-done {
+  color: var(--ok);
+}
+
+.card-section {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.section-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+}
+
+.small-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 36px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.card-text {
+  min-height: 120px;
+  resize: none;
+  overflow: hidden;
+}
+
+.card-text-view {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-field);
+  background: rgba(255, 255, 255, 0.025);
+  cursor: text;
+}
+
+.card-text-view a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--link-line);
+}
+
+.image-drop {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 16px;
+  padding: 1rem;
+  color: var(--text-muted);
+  text-align: left;
+  font-size: 14px;
+  min-height: 72px;
+}
+
+.image-drop:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text-soft);
+  background: var(--accent-soft);
+}
+
+kbd {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 0 0.35rem;
+}
+
+.image-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.6rem;
+}
+
+.thumb {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--field);
+  border: 1px solid var(--border);
+}
+
+.thumb button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.thumb-wait {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.thumb-badge {
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.4rem;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(10, 14, 20, 0.8);
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  pointer-events: none;
+}
+
+.thumb-busy {
+  display: grid;
+  place-items: center;
+}
+
+.spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid var(--border-strong);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.card-footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.move-board {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-muted);
+}
+
+.move-board select {
+  width: auto;
+  max-width: 240px;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.footer-spacer {
+  flex: 1;
+}
+
+.card-created {
+  margin: -0.5rem 0 0;
+}
+
+.drop-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  background: rgba(21, 28, 38, 0.92);
+  border: 2px dashed var(--accent);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(4, 6, 10, 0.94);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4.5rem 1rem 1rem;
+}
+
+.lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.lightbox-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: calc(0.7rem + env(safe-area-inset-top)) 1rem 0.7rem;
+  flex-wrap: wrap;
+}
+
+.lightbox-bar button,
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 0 0.9rem;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.lightbox-bar .icon-button {
+  padding: 0;
+}
+
+.lightbox-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-soft);
+  font-size: 14px;
+}
+
+@media (max-width: 599px) {
+  .card-backdrop {
+    padding: 0;
+  }
+  .card-sheet {
+    min-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+    align-content: start;
+    padding: calc(0.6rem + env(safe-area-inset-top)) 1rem calc(1.5rem + env(safe-area-inset-bottom));
+  }
+  .card-props {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card-sheet-title {
+    font-size: 1.25rem;
+  }
+  .image-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .move-board {
+    width: 100%;
+  }
+  .move-board select {
+    max-width: none;
+    flex: 1;
+  }
+  .lightbox-name {
+    flex-basis: 100%;
+  }
+}

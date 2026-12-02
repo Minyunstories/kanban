@@ -1,0 +1,183 @@
+.settings-section {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 0 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-section h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.settings-section p {
+  margin: 0;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sync-ok {
+  color: var(--ok);
+  margin: 0;
+}
+
+.help summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 14px;
+  min-height: 32px;
+}
+
+.help ol {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 14px;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.cat-group {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+
+.cat-row {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  min-height: 44px;
+}
+
+.cat-group-row {
+  font-weight: 600;
+}
+
+.cat-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-inline: 0.4rem;
+}
+
+.cat-hidden .cat-name {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.add-link {
+  justify-self: start;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.onboarding {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 3rem 1rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.onboarding h1 {
+  margin: 0;
+  font-size: 1.8rem;
+}
+
+.onboarding p {
+  margin: 0;
+}
+
+.onboarding-choices {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.onboarding-choices button {
+  min-height: 48px;
+}
+
+.onboarding-connect {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.schedule-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.schedule-list li {
+  border-bottom: 1px solid var(--border);
+}
+
+.schedule-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  text-align: left;
+  min-height: 56px;
+  padding: 0.4rem 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-row > span:last-child {
+  white-space: nowrap;
+}
+
+.schedule-main {
+  display: grid;
+  min-width: 0;
+}
+
+.positive-amount {
+  color: var(--ok);
+}
+
+.due-toggle {
+  min-height: 32px;
+  padding: 0.15rem 0.6rem;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.due-toggle.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tips {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.45rem;
+  font-size: 14px;
+}
+
+kbd {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
