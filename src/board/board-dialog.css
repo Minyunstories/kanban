@@ -134,3 +134,12 @@
   height: 40px;
   border-radius: 10px;
 }
+
+/* The pattern generator's editor in the app's colours. */
+.board-dialog .pt-editor {
+  --pattern-editor-fg: var(--text-strong);
+  --pattern-editor-muted: var(--text-soft);
+  --pattern-editor-line: var(--border);
+  --pattern-editor-field: var(--field);
+  --pattern-editor-accent: var(--accent);
+}

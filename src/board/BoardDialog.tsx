@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { BOARD_COLORS, PATTERNS, type Attachment, type Board, type Group, type PatternId } from '../model/types'
+import { PatternEditor } from 'patterns/react'
+import { BOARD_COLORS, type Attachment, type Board, type Group, type PatternId } from '../model/types'
 import { backgroundStyle } from '../ui/background'
+import { BOARD_PRESETS, boardPattern, patternValue } from '../ui/patterns'
 import { prepareImage, useImageUrl } from '../lib/images'
 import { putImage } from '../storage/db'
 import { newId } from '../storage/records'
@@ -160,14 +162,7 @@ export function BoardDialog({ board, groups, templates = [], defaultGroupId, sug
         </fieldset>
         <fieldset className="swatch-field" disabled={!!image}>
           <legend>Muster</legend>
-          <div className="patterns">
-            {PATTERNS.map((p) => (
-              <button key={p.id} type="button" className={`pattern-choice${p.id === pattern ? ' chosen' : ''}`} aria-pressed={p.id === pattern} onClick={() => setPattern(p.id)}>
-                <span className="pattern-sample" style={backgroundStyle(color, p.id)} />
-                <span>{p.name}</span>
-              </button>
-            ))}
-          </div>
+          <PatternEditor value={boardPattern(pattern) ?? null} onChange={(next) => setPattern(patternValue(next))} background={color} presets={BOARD_PRESETS} preview={false} />
         </fieldset>
         <div className="dialog-actions">
           <button type="button" className="ghost" onClick={onCancel}>

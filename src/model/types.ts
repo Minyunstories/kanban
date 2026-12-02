@@ -12,7 +12,11 @@ export interface Group extends Base {
   order: number
 }
 
-export type PatternId = 'none' | 'dots' | 'grid' | 'diagonal' | 'cross' | 'waves' | 'plus' | 'checks'
+/**
+ * A board's pattern: 'none', one of the old ids ('dots', 'grid', 'diagonal', 'cross', 'waves', 'plus', 'checks')
+ * or a pattern code from the generator (JSON, see src/ui/patterns.ts).
+ */
+export type PatternId = string
 
 export interface Board extends Base {
   /** ISO time it was made; never changes. */
@@ -114,16 +118,5 @@ export const BOARD_COLORS = [
   '#8a5a3c',
   '#3a3f8f',
 ] as const
-
-export const PATTERNS: { id: PatternId; name: string }[] = [
-  { id: 'none', name: 'Ohne' },
-  { id: 'dots', name: 'Punkte' },
-  { id: 'grid', name: 'Raster' },
-  { id: 'diagonal', name: 'Streifen' },
-  { id: 'cross', name: 'Karo' },
-  { id: 'waves', name: 'Wellen' },
-  { id: 'plus', name: 'Kreuze' },
-  { id: 'checks', name: 'Schachbrett' },
-]
 
 export const PRIORITY_LABEL: Record<Priority, string> = { 1: 'Hoch', 2: 'Mittel', 3: 'Niedrig' }
