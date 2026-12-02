@@ -24,13 +24,38 @@ export interface Board extends Base {
   /** A colour from BOARD_COLORS (or any #rrggbb). */
   color: string
   pattern?: PatternId
+  /** A picture behind the board, darkened a little so the lists stay readable. */
+  image?: Attachment
   starred?: true
+  /** Labels to put on the board's cards. */
+  labels?: Label[]
+  /** Shown under „Vorlagen“; a new board can start as its copy. */
+  template?: true
+}
+
+export interface Label {
+  id: string
+  /** May be empty: a plain colour. */
+  name: string
+  color: string
+}
+
+export const LABEL_COLORS = ['#3ddc97', '#f2c14e', '#ff9f43', '#ff6b6b', '#c48bff', '#5aa9ff', '#4fd1c5', '#ff8fb1', '#a3b1c2'] as const
+
+export interface CheckItem {
+  id: string
+  text: string
+  done?: true
 }
 
 export interface List extends Base {
   boardId: string
   name: string
   order: number
+  /** Shown as a narrow strip. */
+  collapsed?: true
+  /** At most this many cards wanted (e.g. „In Arbeit“: 3); more are shown as too many. */
+  limit?: number
 }
 
 /** 1 is the most urgent. No priority: undefined. */
@@ -63,6 +88,9 @@ export interface Card extends Base {
   images?: Attachment[]
   /** The image shown on the card front. Absent: the first image. 'none': no cover. */
   cover?: string
+  /** Ids of the board's labels. */
+  labels?: string[]
+  checklist?: CheckItem[]
   /** Taken off the board, kept in the board's archive. */
   archived?: true
 }

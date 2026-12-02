@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { CHANGED_EVENT, listLive, SYNCED_EVENT } from '../storage/db'
+import { CHANGED_EVENT, listLive, readEverything, SYNCED_EVENT } from '../storage/db'
+import { clearUnusedImages } from '../sync/engine'
 import { byOrder } from '../storage/records'
 import type { Board, Card, Group, List } from '../model/types'
 
@@ -32,6 +33,8 @@ export function useKanban(): KanbanSnapshot {
       })
     }
     refresh()
+    // Pictures nothing uses any more (deleted a while ago) leave this device.
+    void readEverything().then((all) => clearUnusedImages(all))
     window.addEventListener(CHANGED_EVENT, refresh)
     window.addEventListener(SYNCED_EVENT, refresh)
     return () => {

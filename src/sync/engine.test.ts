@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'vitest'
 import { clearAll, getRecord, listLive, readEverything } from '../storage/db'
 import { attachImages, createCard, deleteCard, updateCard } from '../storage/records'
 import { getImage, imageIds } from '../storage/db'
-import { runSync } from './engine'
+import { clearUnusedImages, runSync } from './engine'
 import { createFakeGitHub } from './fakeGitHub'
 import { MARKER_PATH, recordsToFiles, type AllRecords } from './files'
 
@@ -170,6 +170,8 @@ test('pictures travel with their card and leave with it', async () => {
   await runSync(repo)
   expect([...(await getImage(id))!.data]).toEqual([137, 80, 78, 71, 1, 2, 3])
   await deleteCard((await getRecord('cards', card.id))!)
+  expect(await imageIds()).toEqual([id]) // kept a while for „Rückgängig“
+  expect(await clearUnusedImages(await readEverything(), undefined, Date.now() + 2 * 3600_000)).toBe(1)
   expect(await imageIds()).toEqual([])
   await runSync(repo)
   expect([...(await repo.files()).keys()].some((path) => path.includes('bilder'))).toBe(false)

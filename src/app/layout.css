@@ -130,3 +130,31 @@
     font-size: 1.35rem;
   }
 }
+
+.shortcuts {
+  margin: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.shortcuts div {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+
+.shortcuts dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.sync-status {
+  min-height: 40px;
+  border-radius: 12px;
+}
+
+.sync-status:hover {
+  background: rgba(255, 255, 255, 0.08);
+}

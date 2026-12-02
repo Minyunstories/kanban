@@ -473,3 +473,264 @@ kbd {
     flex-basis: 100%;
   }
 }
+
+.progress {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--field);
+  overflow: hidden;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 6px;
+  transition: width 0.25s;
+}
+
+.progress.full span {
+  background: var(--ok);
+}
+
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 40px;
+  border-radius: 10px;
+  padding-left: 0.35rem;
+}
+
+.checklist li:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.checklist input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--ok);
+}
+
+.checklist input[type='text'] {
+  min-height: 36px;
+  padding: 0.3rem 0.6rem;
+}
+
+.check-text {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  padding: 0.3rem 0.2rem;
+  min-height: 36px;
+  overflow-wrap: anywhere;
+}
+
+.check-text:hover:not(:disabled) {
+  border: 0;
+  background: transparent;
+}
+
+.checklist li.done .check-text {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.check-remove {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  color: var(--text-muted);
+  opacity: 0;
+}
+
+.checklist li:hover .check-remove,
+.check-remove:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .check-remove {
+    opacity: 0.7;
+  }
+}
+
+.check-add {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.check-add input {
+  flex: 1;
+}
+
+.label-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.label-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 32px;
+  min-width: 44px;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1.5px solid var(--label);
+  color: var(--label);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0 0.75rem;
+}
+
+.label-toggle.on {
+  background: var(--label);
+  color: #0c1118;
+}
+
+.label-toggle:hover:not(:disabled) {
+  border-color: var(--label);
+  background: color-mix(in srgb, var(--label) 22%, transparent);
+}
+
+.label-toggle.on:hover:not(:disabled) {
+  background: var(--label);
+}
+
+.labels-dialog {
+  width: min(500px, 100%);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.label-edit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.label-edit-list li {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.label-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.label-dot {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+}
+
+.label-dot.chosen {
+  border-color: #fff;
+}
+
+.label-name-row {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.label-name-row input {
+  border-width: 2px !important;
+}
+
+.add-label {
+  justify-self: start;
+}
+
+.card-text-view {
+  white-space: normal;
+}
+
+.card-text-view > :first-child {
+  margin-top: 0;
+}
+
+.card-text-view > :last-child {
+  margin-bottom: 0;
+}
+
+.card-text-view p,
+.card-text-view ul,
+.card-text-view ol,
+.card-text-view blockquote {
+  margin: 0.45rem 0;
+}
+
+.card-text-view ul,
+.card-text-view ol {
+  padding-left: 1.3rem;
+}
+
+.card-text-view li.md-task {
+  list-style: none;
+  margin-left: -1.3rem;
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+}
+
+.card-text-view h4,
+.card-text-view h5,
+.card-text-view h6 {
+  margin: 0.8rem 0 0.3rem;
+  color: var(--text-strong);
+  font-weight: 800;
+}
+
+.card-text-view h4 {
+  font-size: 1.15rem;
+}
+.card-text-view h5 {
+  font-size: 1.02rem;
+}
+.card-text-view h6 {
+  font-size: 0.95rem;
+}
+
+.card-text-view code {
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 0.3rem;
+  font-size: 0.92em;
+}
+
+.card-text-view blockquote {
+  border-left: 3px solid var(--accent-line);
+  padding-left: 0.75rem;
+  color: var(--text-soft);
+}
+
+.card-text-view del {
+  color: var(--text-muted);
+}
+
+.menu-note {
+  margin: 0;
+  padding: 0.4rem 0.6rem 0.2rem;
+  max-width: 240px;
+}

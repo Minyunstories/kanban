@@ -49,6 +49,11 @@ const PATHS = {
   arrowLeft: 'M19 12H5M11 6l-6 6 6 6',
   arrowRight: 'M5 12h14M13 6l6 6-6 6',
   filter: 'M4 5h16l-6 7.5V19l-4 1.5v-8z',
+  copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
+  keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
+  share: 'M12 4v11M8 8l4-4 4 4M5 13v6h14v-6',
+  bold: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
+  collapse: 'M9 4v16M15 4v16',
 } as const
 
 export type IconName = keyof typeof PATHS

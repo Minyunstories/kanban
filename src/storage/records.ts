@@ -1,6 +1,6 @@
 import { BOARD_COLORS, type Attachment, type Board, type Card, type Group, type List, type PatternId } from '../model/types'
 import type { AllRecords } from '../sync/files'
-import { deleteImages, getRecord, putImage, putMany, putRecords } from './db'
+import { getRecord, putImage, putMany, putRecords } from './db'
 
 export function newId(): string {
   return crypto.randomUUID()
@@ -119,7 +119,6 @@ export async function deleteBoard(board: Board, all: Pick<AllRecords, 'lists' | 
     lists: all.lists.filter((l) => l.boardId === board.id && !l.deleted).map((l) => ({ ...l, deleted: true as const })),
     cards: cards.map(cardTombstone),
   })
-  await forgetImages(cards)
 }
 
 /* Lists */
@@ -134,6 +133,10 @@ export async function renameList(list: List, name: string): Promise<void> {
   await putRecords('lists', [{ ...list, name: name.trim() }])
 }
 
+export async function updateList(list: List, patch: Partial<List>): Promise<void> {
+  await putRecords('lists', [patched(list, patch)])
+}
+
 export async function moveList(list: List, beforeId: string | null, lists: List[]): Promise<void> {
   await putRecords('lists', [{ ...list, order: orderAt(lists.filter((l) => l.boardId === list.boardId), list.id, beforeId) }])
 }
@@ -142,7 +145,6 @@ export async function moveList(list: List, beforeId: string | null, lists: List[
 export async function deleteList(list: List, cards: Card[]): Promise<void> {
   const gone = cards.filter((c) => c.listId === list.id && !c.deleted)
   await putMany({ lists: [{ ...list, deleted: true }], cards: gone.map(cardTombstone) })
-  await forgetImages(gone)
 }
 
 /** Moves every open card of one list to the end of another (e.g. „Alle Karten verschieben“). */
@@ -182,6 +184,55 @@ export async function moveCard(card: Card, list: List, beforeId: string | null, 
   await putRecords('cards', [{ ...card, listId: list.id, boardId: list.boardId, order: orderAt(siblings, card.id, beforeId) }])
 }
 
+/** A copy right below the card (pictures are shared, not duplicated). */
+export async function copyCard(card: Card, cards: Card[]): Promise<Card> {
+  const siblings = cards.filter((c) => c.listId === card.listId && !c.archived).sort(byOrder)
+  const next = siblings[siblings.findIndex((c) => c.id === card.id) + 1]
+  const copy: Card = { ...card, id: newId(), createdAt: now(), title: `${card.title} (Kopie)`, order: orderAt(siblings, null, next?.id ?? null), updatedAt: '' }
+  delete copy.archived
+  if (copy.checklist) copy.checklist = copy.checklist.map((item) => ({ ...item, id: newId() }))
+  await putRecords('cards', [copy])
+  return copy
+}
+
+/**
+ * A new board with the same lists, labels and look, and if wanted the same open cards.
+ * Used for „Board kopieren“ and for starting from a template.
+ */
+export async function copyBoard(
+  board: Board,
+  all: Pick<AllRecords, 'boards' | 'lists' | 'cards'>,
+  options: { name: string; withCards: boolean; template?: boolean; groupId?: string },
+): Promise<Board> {
+  const groupId = options.groupId === undefined ? board.groupId : options.groupId || undefined
+  const copy: Board = clean({
+    ...board,
+    id: newId(),
+    createdAt: now(),
+    name: options.name.trim(),
+    groupId,
+    order: endOf(all.boards.filter((b) => (b.groupId ?? '') === (groupId ?? ''))),
+    starred: undefined,
+    template: options.template ? (true as const) : undefined,
+    updatedAt: '',
+  })
+  const listIds = new Map<string, string>()
+  const lists = all.lists
+    .filter((l) => l.boardId === board.id)
+    .map((l) => {
+      const id = newId()
+      listIds.set(l.id, id)
+      return { ...l, id, boardId: copy.id, updatedAt: '' }
+    })
+  const cards = options.withCards
+    ? all.cards
+        .filter((c) => c.boardId === board.id && !c.archived && listIds.has(c.listId))
+        .map((c) => ({ ...c, id: newId(), createdAt: now(), boardId: copy.id, listId: listIds.get(c.listId)!, checklist: c.checklist?.map((i) => ({ ...i, id: newId() })), updatedAt: '' }))
+    : []
+  await putMany({ boards: [copy], lists, cards: cards.map((c) => clean(c)) })
+  return copy
+}
+
 export async function archiveCard(card: Card): Promise<void> {
   await putRecords('cards', [{ ...card, archived: true }])
 }
@@ -198,12 +249,6 @@ export async function restoreCard(card: Card, lists: List[], cards: Card[]): Pro
 
 export async function deleteCard(card: Card): Promise<void> {
   await putRecords('cards', [cardTombstone(card)])
-  await forgetImages([card])
-}
-
-/** Pictures of deleted cards leave this device at once; the repository loses them with the next sync. */
-async function forgetImages(cards: Card[]): Promise<void> {
-  await deleteImages(cards.flatMap((c) => (c.images ?? []).map((i) => i.id)))
 }
 
 /** A prepared picture (see lib/images.ts), stored and attached to the card. */
@@ -221,8 +266,8 @@ export async function attachImages(card: Card, images: (Omit<Attachment, 'id'> &
 
 export async function removeImage(card: Card, imageId: string): Promise<void> {
   const images = (card.images ?? []).filter((i) => i.id !== imageId)
+  // The picture itself stays on this device for a while (see clearUnusedImages), so „Rückgängig“ can bring it back.
   await updateCard(card, { images: images.length ? images : undefined, cover: card.cover === imageId ? undefined : card.cover })
-  await deleteImages([imageId])
 }
 
 /** The picture on the card front, if any. */

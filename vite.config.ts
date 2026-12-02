@@ -18,6 +18,8 @@ export default defineConfig({
         description: 'Deine Boards, Listen und Karten.',
         lang: 'de',
         start_url: './',
+        // Android: Teilen → Kanban opens the app with the shared text (src/app/share.ts).
+        share_target: { action: './', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
         scope: './',
         display: 'standalone',
         orientation: 'any',

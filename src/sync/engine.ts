@@ -118,6 +118,7 @@ export async function runSync(api: RemoteApi): Promise<SyncResult> {
 export function referencedImages(all: AllRecords): Map<string, string> {
   const result = new Map<string, string>()
   for (const card of all.cards) if (!card.deleted) for (const image of card.images ?? []) result.set(image.id, image.type)
+  for (const board of all.boards) if (!board.deleted && board.image) result.set(board.image.id, board.image.type)
   return result
 }
 
@@ -143,12 +144,21 @@ async function syncImages(api: RemoteApi, tree: Map<string, string>, all: AllRec
     }
   }
   for (const [id, path] of remote) if (!wanted.has(id)) remove.push(path)
+  await clearUnusedImages(all, wanted)
+  return { write, remove, pulled }
+}
+
+/**
+ * Removes pictures no card or board uses any more from this device. A picture is kept for an
+ * hour after it came here, so a fresh one is not lost before its card is saved and „Rückgängig“ works.
+ */
+export async function clearUnusedImages(all: AllRecords, wanted = referencedImages(all), now = Date.now()): Promise<number> {
   const stale: string[] = []
-  for (const id of local) {
+  for (const id of await imageIds()) {
     if (wanted.has(id)) continue
     const image = await getImage(id)
-    if (image && Date.now() - image.addedAt > FRESH_IMAGE_MS) stale.push(id)
+    if (image && now - image.addedAt > FRESH_IMAGE_MS) stale.push(id)
   }
   await deleteImages(stale)
-  return { write, remove, pulled }
+  return stale.length
 }

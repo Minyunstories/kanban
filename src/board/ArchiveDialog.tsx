@@ -3,6 +3,7 @@ import type { KanbanSnapshot } from '../app/useKanban'
 import type { Board, Card } from '../model/types'
 import { deleteCard, restoreCard } from '../storage/records'
 import { Icon } from '../ui/Icon'
+import { undoable } from '../ui/undo'
 
 /** Archived cards of one board: open, bring back or delete for good. */
 export function ArchiveDialog({ board, data, onOpen, onClose }: { board: Board; data: KanbanSnapshot; onOpen: (card: Card) => void; onClose: () => void }) {
@@ -48,7 +49,7 @@ export function ArchiveDialog({ board, data, onOpen, onClose }: { board: Board; 
                   <button type="button" className="icon-button ghost" aria-label="Zurück aufs Board" title="Zurück aufs Board" onClick={() => void restoreCard(card, data.lists, live)}>
                     <Icon name="restore" size={18} />
                   </button>
-                  <button type="button" className="icon-button ghost danger" aria-label="Endgültig löschen" title="Endgültig löschen" onClick={() => void deleteCard(card)}>
+                  <button type="button" className="icon-button ghost danger" aria-label="Endgültig löschen" title="Endgültig löschen" onClick={() => void undoable(`„${card.title}“ gelöscht`, { cards: [card] }, () => deleteCard(card))}>
                     <Icon name="trash" size={18} />
                   </button>
                 </li>

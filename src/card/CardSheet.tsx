@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
+import { LabelsDialog } from '../board/LabelsDialog'
+import { Checklist } from './Checklist'
 import type { KanbanSnapshot } from '../app/useKanban'
 import { dueState, formatDayLong } from '../lib/dates'
 import { imageFiles, prepareImage, useImageUrl } from '../lib/images'
 import { PRIORITY_LABEL, type Attachment, type Card, type Priority } from '../model/types'
-import { archiveCard, attachImages, byOrder, coverOf, deleteCard, moveCard, removeImage, restoreCard, updateCard } from '../storage/records'
-import { ConfirmDialog } from '../ui/Dialogs'
+import { archiveCard, attachImages, copyCard, byOrder, coverOf, deleteCard, moveCard, removeImage, restoreCard, updateCard } from '../storage/records'
 import { Icon } from '../ui/Icon'
 import { useRestoreFocus } from '../ui/useRestoreFocus'
-import { linkify } from './linkify'
+import { offerUndo, undoable } from '../ui/undo'
+import { renderMarkdown } from './markdown'
+import { downloadIcs, googleCalendarUrl, tasksAppUrl } from './links'
+import { Menu } from '../ui/Menu'
 import './card.css'
 
 interface Props {
@@ -26,8 +30,9 @@ export function CardSheet({ card, data, onClose }: Props) {
   const [busy, setBusy] = useState(0)
   const [problem, setProblem] = useState<string | null>(null)
   const [viewing, setViewing] = useState<Attachment | null>(null)
-  const [deleting, setDeleting] = useState(false)
   const [dropping, setDropping] = useState(false)
+  const [editLabels, setEditLabels] = useState(false)
+  const [sendMenu, setSendMenu] = useState<HTMLElement | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const latest = useRef(card)
   latest.current = card
@@ -106,7 +111,8 @@ export function CardSheet({ card, data, onClose }: Props) {
 
   const moveToBoard = (boardId: string) => {
     const first = data.lists.filter((l) => l.boardId === boardId).sort(byOrder)[0]
-    if (first) void moveCard(card, first, null, live)
+    const target = data.boards.find((b) => b.id === boardId)
+    if (first && target) void undoable(`Karte nach „${target.name}“ verschoben`, { cards: [card] }, () => moveCard(card, first, null, live))
   }
 
   return (
@@ -215,6 +221,35 @@ export function CardSheet({ card, data, onClose }: Props) {
           </div>
         </div>
 
+        <div className="prop">
+          <span className="prop-label">Labels</span>
+          <div className="label-toggles">
+            {(board?.labels ?? []).map((label) => {
+              const on = !!card.labels?.includes(label.id)
+              return (
+                <button
+                  key={label.id}
+                  type="button"
+                  className={`label-toggle${on ? ' on' : ''}`}
+                  style={{ '--label': label.color } as CSSProperties}
+                  aria-pressed={on}
+                  onClick={() => {
+                    const next = on ? (card.labels ?? []).filter((id) => id !== label.id) : [...(card.labels ?? []), label.id]
+                    void updateCard(card, { labels: next.length ? next : undefined })
+                  }}
+                >
+                  {on && <Icon name="check" size={14} />}
+                  {label.name || '\u00a0'}
+                </button>
+              )
+            })}
+            <button type="button" className="ghost small-button" onClick={() => setEditLabels(true)}>
+              <Icon name={board?.labels?.length ? 'edit' : 'plus'} size={15} />
+              {board?.labels?.length ? 'Bearbeiten' : 'Labels anlegen'}
+            </button>
+          </div>
+        </div>
+
         <section className="card-section">
           <div className="section-head">
             <h3>
@@ -232,7 +267,7 @@ export function CardSheet({ card, data, onClose }: Props) {
               data-field="text"
               value={text}
               autoFocus={!!card.text}
-              placeholder="Notizen, Links, Schritte …"
+              placeholder="Notizen, Links, Schritte … **fett**, *kursiv*, - Liste, # Überschrift"
               aria-label="Beschreibung"
               onChange={(e) => setText(e.target.value)}
               onBlur={() => {
@@ -244,10 +279,12 @@ export function CardSheet({ card, data, onClose }: Props) {
             />
           ) : (
             <div className="card-text-view" onClick={(e) => !(e.target as HTMLElement).closest('a') && setEditingText(true)}>
-              {linkify(text)}
+              {renderMarkdown(text)}
             </div>
           )}
         </section>
+
+        <Checklist card={card} />
 
         <section className="card-section">
           <div className="section-head">
@@ -299,18 +336,39 @@ export function CardSheet({ card, data, onClose }: Props) {
             </select>
           </label>
           <span className="footer-spacer" />
+          <button type="button" onClick={(e) => setSendMenu(e.currentTarget)}>
+            <Icon name="share" size={17} /> Senden an
+          </button>
+          {!card.archived && (
+            <button
+              type="button"
+              onClick={async () => {
+                const copy = await copyCard(card, live)
+                offerUndo('Karte kopiert', { cards: [{ id: copy.id, createdAt: copy.createdAt, deleted: true, updatedAt: copy.updatedAt } as Card] })
+              }}
+            >
+              <Icon name="copy" size={17} /> Kopieren
+            </button>
+          )}
           {!card.archived && (
             <button
               type="button"
               onClick={() => {
-                void archiveCard(card)
                 close()
+                void undoable('Karte archiviert', { cards: [card] }, () => archiveCard(card))
               }}
             >
               <Icon name="archive" size={17} /> Archivieren
             </button>
           )}
-          <button type="button" className="danger" onClick={() => setDeleting(true)}>
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              onClose()
+              void undoable(`„${card.title}“ gelöscht`, { cards: [card] }, () => deleteCard(card))
+            }}
+          >
             <Icon name="trash" size={17} /> Löschen
           </button>
         </div>
@@ -324,29 +382,34 @@ export function CardSheet({ card, data, onClose }: Props) {
         )}
       </div>
 
+      {sendMenu && (
+        <Menu
+          anchor={sendMenu}
+          onClose={() => setSendMenu(null)}
+          items={[
+            { icon: 'check', label: 'Aufgaben-App', onSelect: () => window.open(tasksAppUrl(card), '_blank', 'noopener') },
+            ...(card.due
+              ? [
+                  { icon: 'today' as const, label: 'Google Kalender', onSelect: () => window.open(googleCalendarUrl(card), '_blank', 'noopener') },
+                  { icon: 'calendarPlus' as const, label: 'Kalenderdatei (.ics)', onSelect: () => downloadIcs(card) },
+                ]
+              : []),
+          ]}
+        >
+          {!card.due && <p className="muted small menu-note">Für den Kalender braucht die Karte eine Deadline.</p>}
+        </Menu>
+      )}
+      {editLabels && board && <LabelsDialog board={board} onClose={() => setEditLabels(false)} />}
       {viewing && (
         <Lightbox
           image={viewing}
           isCover={cover?.id === viewing.id}
           onCover={() => void updateCard(card, { cover: cover?.id === viewing.id ? 'none' : viewing.id })}
           onDelete={() => {
-            void removeImage(card, viewing.id)
+            void undoable('Bild entfernt', { cards: [card] }, () => removeImage(card, viewing.id))
             setViewing(null)
           }}
           onClose={() => setViewing(null)}
-        />
-      )}
-      {deleting && (
-        <ConfirmDialog
-          message="Karte löschen?"
-          detail={card.archived ? undefined : 'Archivieren nimmt sie nur vom Board. Löschen lässt sich nicht rückgängig machen.'}
-          confirmLabel="Löschen"
-          onCancel={() => setDeleting(false)}
-          onConfirm={() => {
-            setDeleting(false)
-            void deleteCard(card)
-            onClose()
-          }}
         />
       )}
     </div>

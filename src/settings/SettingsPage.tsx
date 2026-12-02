@@ -37,6 +37,20 @@ export function SettingsPage({ data }: { data: KanbanSnapshot }) {
             bleibt.
           </li>
           <li>
+            <strong>Am PC:</strong> <kbd>N</kbd> neue Karte oder neues Board, <kbd>L</kbd> neue Liste, <kbd>/</kbd> filtern, <kbd>D</kbd> Fällig, <kbd>H</kbd> Übersicht,{' '}
+            <kbd>Strg</kbd>+<kbd>Z</kbd> rückgängig, <kbd>?</kbd> alle Tastenkürzel.
+          </li>
+          <li>
+            <strong>Beschreibung:</strong> **fett**, *kursiv*, ~~durchgestrichen~~, `Code`, „- “ für Listen, „# “ für Überschriften, Links werden anklickbar.
+          </li>
+          <li>
+            <strong>Listen:</strong> im Listenmenü einklappen oder ein Kartenlimit setzen (z. B. „In Arbeit“ höchstens 3). Zu viele Karten färben die Zahl rot.
+          </li>
+          <li>
+            <strong>Teilen (Android):</strong> wenn die App installiert ist, im Teilen-Menü einer anderen App „Kanban“ wählen. Der Text wird zur Karte. Bilder lassen sich so leider nicht
+            teilen, die fügst du in der Karte ein.
+          </li>
+          <li>
             <strong>Auf dem Handy installieren:</strong> im Browser-Menü „Zum Startbildschirm hinzufügen“. Die App läuft dann auch offline.
           </li>
         </ul>

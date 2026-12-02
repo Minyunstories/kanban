@@ -5,12 +5,14 @@ import { BoardDialog, type BoardValues } from '../board/BoardDialog'
 import { dueState } from '../lib/dates'
 import { recentBoards } from '../lib/recent'
 import { BOARD_COLORS, type Board, type Group } from '../model/types'
-import { createBoard, createGroup, deleteGroup, moveBoard, moveGroup, renameGroup, updateBoard } from '../storage/records'
-import { boardStyle } from '../ui/background'
+import { copyBoard, createBoard, createGroup, deleteGroup, moveBoard, moveGroup, renameGroup, updateBoard } from '../storage/records'
+import { boardStyle, useBoardStyle } from '../ui/background'
 import { ConfirmDialog, PromptDialog } from '../ui/Dialogs'
 import { Icon } from '../ui/Icon'
 import { Menu } from '../ui/Menu'
+import { undoable } from '../ui/undo'
 import { useDrag } from '../ui/useDrag'
+import { useKeys } from '../ui/useKeys'
 import './dashboard.css'
 
 interface Target {
@@ -50,10 +52,12 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
   }, [data.cards])
 
   const groupIds = new Set(data.groups.map((g) => g.id))
-  const ungrouped = data.boards.filter((b) => !b.groupId || !groupIds.has(b.groupId))
-  const starred = data.boards.filter((b) => b.starred)
+  const boards = data.boards.filter((b) => !b.template)
+  const templates = data.boards.filter((b) => b.template)
+  const ungrouped = boards.filter((b) => !b.groupId || !groupIds.has(b.groupId))
+  const starred = boards.filter((b) => b.starred)
   const recent = recentBoards()
-    .map((id) => data.boards.find((b) => b.id === id))
+    .map((id) => boards.find((b) => b.id === id))
     .filter((b): b is Board => !!b)
     .slice(0, 4)
 
@@ -81,6 +85,8 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
     },
   })
 
+  useKeys({ n: () => setNewBoard({}), g: () => setNewGroup(true) })
+
   const toggle = (id: string) => {
     const next = new Set(collapsed)
     if (next.has(id)) next.delete(id)
@@ -98,7 +104,10 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
   }
 
   const save = async (values: BoardValues) => {
-    const board = await createBoard(values, data.boards)
+    const template = values.templateId ? data.boards.find((b) => b.id === values.templateId) : undefined
+    const board = template
+      ? await copyBoard({ ...template, color: values.color, pattern: values.pattern, image: values.image ?? template.image }, data, { name: values.name, withCards: true, groupId: values.groupId ?? '' })
+      : await createBoard(values, data.boards)
     setNewBoard(null)
     navigate(`/board/${board.id}`)
   }
@@ -167,7 +176,7 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
         </section>
       )}
 
-      {recent.length > 0 && data.boards.length > 4 && (
+      {recent.length > 0 && boards.length > 4 && (
         <section className="group-section" aria-labelledby="recent-heading">
           <div className="group-head">
             <h2 id="recent-heading">
@@ -179,7 +188,7 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
       )}
 
       {data.groups.map((group, index) => {
-        const boards = data.boards.filter((b) => b.groupId === group.id)
+        const inGroup = boards.filter((b) => b.groupId === group.id)
         const isCollapsed = collapsed.has(group.id) && !drag
         return (
           <section key={group.id} className="group-section" data-group={group.id} aria-labelledby={`g-${group.id}`}>
@@ -187,7 +196,7 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
               <button type="button" className="ghost group-toggle" aria-expanded={!isCollapsed} onClick={() => toggle(group.id)}>
                 <Icon name={isCollapsed ? 'next' : 'down'} size={18} />
                 <h2 id={`g-${group.id}`}>{group.name}</h2>
-                <span className="count">{boards.length}</span>
+                <span className="count">{inGroup.length}</span>
               </button>
               <button
                 type="button"
@@ -199,7 +208,7 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
                 <Icon name="more" size={20} />
               </button>
             </div>
-            {!isCollapsed && tiles(boards, group.id, true)}
+            {!isCollapsed && tiles(inGroup, group.id, true)}
           </section>
         )
       })}
@@ -211,6 +220,18 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
             <span className="count">{ungrouped.length}</span>
           </div>
           {tiles(ungrouped, '', true)}
+        </section>
+      )}
+
+      {templates.length > 0 && (
+        <section className="group-section" aria-labelledby="templates-heading">
+          <div className="group-head">
+            <h2 id="templates-heading">
+              <Icon name="copy" size={18} /> Vorlagen
+            </h2>
+            <span className="count">{templates.length}</span>
+          </div>
+          {tiles(templates, '◇', false)}
         </section>
       )}
 
@@ -245,6 +266,7 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
       {newBoard && (
         <BoardDialog
           groups={data.groups}
+          templates={templates}
           defaultGroupId={newBoard.groupId}
           suggestedColor={BOARD_COLORS[data.boards.length % BOARD_COLORS.length]}
           onSave={(values) => void save(values)}
@@ -282,7 +304,7 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
           confirmLabel="Auflösen"
           onCancel={() => setDeleting(null)}
           onConfirm={() => {
-            void deleteGroup(deleting, data.boards)
+            void undoable(`Gruppe „${deleting.name}“ aufgelöst`, { groups: [deleting], boards: data.boards.filter((b) => b.groupId === deleting.id) }, () => deleteGroup(deleting, data.boards))
             setDeleting(null)
           }}
         />
@@ -292,11 +314,13 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
 }
 
 function BoardTile({ board, stats, onOpen, onPointerDown }: { board: Board; stats?: { open: number; late: number }; onOpen: () => void; onPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void }) {
+  const style = useBoardStyle(board)
   return (
-    <div className="tile" style={boardStyle(board)} onPointerDown={onPointerDown}>
+    <div className="tile" style={style} onPointerDown={onPointerDown}>
       <button type="button" className="tile-open" onClick={onOpen} onContextMenu={(e) => onPointerDown && e.preventDefault()}>
         <span className="tile-name">{board.name}</span>
         <span className="tile-meta">
+          {board.template && <span className="tile-template">Vorlage</span>}
           {stats?.open ? `${stats.open} ${stats.open === 1 ? 'Karte' : 'Karten'}` : 'Leer'}
           {stats?.late ? <span className="tile-late">{stats.late} überfällig</span> : null}
         </span>

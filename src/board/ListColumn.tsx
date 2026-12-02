@@ -1,14 +1,17 @@
-import { useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { NEW_CARD_EVENT } from '../ui/useKeys'
 import { parseQuick } from '../lib/quick'
 import { today } from '../lib/dates'
-import type { Card, List } from '../model/types'
-import { createCard, deleteList, moveAllCards, renameList } from '../storage/records'
-import { ConfirmDialog } from '../ui/Dialogs'
+import type { Board, Card, List } from '../model/types'
+import { createCard, deleteList, moveAllCards, renameList, updateList } from '../storage/records'
+import { ConfirmDialog, PromptDialog } from '../ui/Dialogs'
 import { Icon } from '../ui/Icon'
 import { Menu } from '../ui/Menu'
+import { undoable } from '../ui/undo'
 import { CardTile } from './CardTile'
 
 interface Props {
+  board: Board
   list: List
   lists: List[]
   /** The cards shown (filtered). */
@@ -25,13 +28,14 @@ interface Props {
   onOpenCard: (card: Card) => void
 }
 
-export function ListColumn({ list, lists, cards, allCards, total, filtered, lifted, draggedCardId, cardTarget, onHeadPointerDown, onCardPointerDown, onOpenCard }: Props) {
+export function ListColumn({ board, list, lists, cards, allCards, total, filtered, lifted, draggedCardId, cardTarget, onHeadPointerDown, onCardPointerDown, onOpenCard }: Props) {
   const [composer, setComposer] = useState<'top' | 'bottom' | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState(list.name)
   const [menu, setMenu] = useState<HTMLElement | null>(null)
   const [moveMenu, setMoveMenu] = useState<HTMLElement | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [limiting, setLimiting] = useState(false)
 
   const saveName = () => {
     setRenaming(false)
@@ -40,6 +44,29 @@ export function ListColumn({ list, lists, cards, allCards, total, filtered, lift
   }
 
   const others = lists.filter((l) => l.id !== list.id)
+
+  useEffect(() => {
+    const onNew = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === list.id) setComposer('bottom')
+    }
+    window.addEventListener(NEW_CARD_EVENT, onNew)
+    return () => window.removeEventListener(NEW_CARD_EVENT, onNew)
+  }, [list.id])
+
+  const over = list.limit !== undefined && total > list.limit
+  const countText = filtered ? `${cards.length}/${total}` : list.limit !== undefined ? `${total}/${list.limit}` : String(total)
+
+  if (list.collapsed) {
+    return (
+      <section className={`list list-collapsed${lifted ? ' lifted-source' : ''}${cardTarget ? ' drop-here' : ''}`} data-list={list.id} aria-label={list.name} onPointerDown={onHeadPointerDown}>
+        <button type="button" className="collapsed-open" title="Liste aufklappen" onClick={() => void updateList(list, { collapsed: undefined })}>
+          <Icon name="collapse" size={16} />
+          <span className={`list-count${over ? ' over' : ''}`}>{countText}</span>
+          <span className="collapsed-name">{list.name}</span>
+        </button>
+      </section>
+    )
+  }
 
   return (
     <section className={`list${lifted ? ' lifted-source' : ''}${cardTarget ? ' drop-here' : ''}`} data-list={list.id} aria-label={list.name}>
@@ -67,7 +94,9 @@ export function ListColumn({ list, lists, cards, allCards, total, filtered, lift
             {list.name}
           </button>
         )}
-        <span className="list-count">{filtered ? `${cards.length}/${total}` : total}</span>
+        <span className={`list-count${over ? ' over' : ''}`} title={list.limit !== undefined ? `Höchstens ${list.limit} Karten gewünscht` : undefined}>
+          {countText}
+        </span>
         <button type="button" className="icon-button ghost list-menu-button" aria-label={`Liste ${list.name}: Aktionen`} data-no-drag onClick={(e) => setMenu(e.currentTarget)}>
           <Icon name="more" size={18} />
         </button>
@@ -79,7 +108,7 @@ export function ListColumn({ list, lists, cards, allCards, total, filtered, lift
           {cards.map((card) => (
             <li key={card.id} data-card={card.id} className={draggedCardId === card.id ? 'lifted-source' : ''}>
               {cardTarget && cardTarget.beforeId === card.id && <div className="drop-line" aria-hidden="true" />}
-              <CardTile card={card} onPointerDown={onCardPointerDown(card)} onOpen={() => onOpenCard(card)} />
+              <CardTile card={card} board={board} onPointerDown={onCardPointerDown(card)} onOpen={() => onOpenCard(card)} />
             </li>
           ))}
           {cardTarget && cardTarget.beforeId === null && <li className="drop-line" aria-hidden="true" />}
@@ -101,6 +130,8 @@ export function ListColumn({ list, lists, cards, allCards, total, filtered, lift
           items={[
             { icon: 'plus', label: 'Karte oben hinzufügen', onSelect: () => setComposer('top') },
             { icon: 'edit', label: 'Umbenennen', onSelect: () => setRenaming(true) },
+            { icon: 'collapse', label: 'Einklappen', onSelect: () => void updateList(list, { collapsed: true }) },
+            { icon: 'flag', label: list.limit !== undefined ? `Kartenlimit (${list.limit}) ändern` : 'Kartenlimit setzen', onSelect: () => setLimiting(true) },
             ...(others.length && total ? [{ icon: 'move' as const, label: 'Alle Karten verschieben …', onSelect: () => setMoveMenu(menu) }] : []),
             'line',
             { icon: 'trash', label: 'Liste löschen', danger: true, onSelect: () => setDeleting(true) },
@@ -111,18 +142,32 @@ export function ListColumn({ list, lists, cards, allCards, total, filtered, lift
         <Menu
           anchor={moveMenu}
           onClose={() => setMoveMenu(null)}
-          items={others.map((target) => ({ icon: 'arrowRight' as const, label: `nach „${target.name}“`, onSelect: () => void moveAllCards(list, target, allCards) }))}
+          items={others.map((target) => ({ icon: 'arrowRight' as const, label: `nach „${target.name}“`, onSelect: () => void undoable(`Karten nach „${target.name}“ verschoben`, { cards: allCards.filter((c) => c.listId === list.id) }, () => moveAllCards(list, target, allCards)) }))}
+        />
+      )}
+      {limiting && (
+        <PromptDialog
+          heading="Kartenlimit"
+          label="Höchstens so viele Karten (leer lassen für kein Limit)"
+          initialValue={list.limit !== undefined ? String(list.limit) : ''}
+          confirmLabel="Speichern"
+          onCancel={() => setLimiting(false)}
+          onConfirm={(value) => {
+            setLimiting(false)
+            const number = Number.parseInt(value, 10)
+            void updateList(list, { limit: Number.isFinite(number) && number > 0 ? number : undefined })
+          }}
         />
       )}
       {deleting && (
         <ConfirmDialog
           message={`Liste „${list.name}“ löschen?`}
-          detail={total ? `Die ${total === 1 ? 'Karte' : `${total} Karten`} darin ${total === 1 ? 'wird' : 'werden'} mitgelöscht. Das lässt sich nicht rückgängig machen.` : undefined}
+          detail={total ? `Die ${total === 1 ? 'Karte' : `${total} Karten`} darin ${total === 1 ? 'wird' : 'werden'} mitgelöscht. Direkt danach kannst du es noch rückgängig machen.` : 'Direkt danach kannst du es noch rückgängig machen.'}
           confirmLabel="Liste löschen"
           onCancel={() => setDeleting(false)}
           onConfirm={() => {
             setDeleting(false)
-            void deleteList(list, allCards)
+            void undoable(`Liste „${list.name}“ gelöscht`, { lists: [list], cards: allCards.filter((c) => c.listId === list.id) }, () => deleteList(list, allCards))
           }}
         />
       )}

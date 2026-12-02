@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { dueState } from '../lib/dates'
+import { LabelsDialog } from './LabelsDialog'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { KanbanSnapshot } from '../app/useKanban'
 import { CardSheet } from '../card/CardSheet'
 import { rememberBoard } from '../lib/recent'
-import type { Card, List } from '../model/types'
-import { createList, deleteBoard, moveCard, moveList, updateBoard } from '../storage/records'
-import { boardStyle } from '../ui/background'
+import { PRIORITY_LABEL, type Board, type Card, type List } from '../model/types'
+import { getRecord } from '../storage/db'
+import { copyBoard, createList, deleteBoard, moveCard, moveList, updateBoard } from '../storage/records'
+import { CopyBoardDialog } from './CopyBoardDialog'
+import { useBoardStyle } from '../ui/background'
 import { ConfirmDialog } from '../ui/Dialogs'
 import { Icon } from '../ui/Icon'
 import { Menu } from '../ui/Menu'
+import { NEW_CARD_EVENT, useKeys } from '../ui/useKeys'
+import { undoable } from '../ui/undo'
 import { beforeIdAt, useDrag } from '../ui/useDrag'
 import { ArchiveDialog } from './ArchiveDialog'
 import { BoardDialog } from './BoardDialog'
@@ -25,10 +31,22 @@ interface ListTarget {
   beforeId: string | null
 }
 
-function matches(card: Card, query: string): boolean {
-  if (!query) return true
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const text = `${card.title} ${card.text ?? ''}`.toLowerCase()
+interface Filter {
+  query: string
+  labels: string[]
+  priorities: number[]
+  late: boolean
+}
+
+const NO_FILTER: Filter = { query: '', labels: [], priorities: [], late: false }
+
+function matches(card: Card, filter: Filter): boolean {
+  if (filter.labels.length && !filter.labels.some((id) => card.labels?.includes(id))) return false
+  if (filter.priorities.length && !filter.priorities.includes(card.priority ?? 0)) return false
+  if (filter.late && !(card.due && ['late', 'today'].includes(dueState(card.due, card.done)))) return false
+  if (!filter.query) return true
+  const words = filter.query.toLowerCase().split(/\s+/).filter(Boolean)
+  const text = `${card.title} ${card.text ?? ''} ${(card.checklist ?? []).map((i) => i.text).join(' ')}`.toLowerCase()
   return words.every((w) => text.includes(w))
 }
 
@@ -42,7 +60,12 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
   const [editing, setEditing] = useState(false)
   const [archive, setArchive] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<Filter>(NO_FILTER)
+  const query = filter.query
+  const setQuery = (value: string) => setFilter((f) => ({ ...f, query: value }))
+  const [filterMenu, setFilterMenu] = useState<HTMLElement | null>(null)
+  const [editLabels, setEditLabels] = useState(false)
+  const [copying, setCopying] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [addingList, setAddingList] = useState(false)
 
@@ -107,16 +130,28 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
     },
   })
 
-  if (!board) return <Navigate to="/" replace />
+  useKeys(
+    {
+      n: () => lists[0] && window.dispatchEvent(new CustomEvent(NEW_CARD_EVENT, { detail: lists.find((l) => !l.collapsed)?.id ?? lists[0].id })),
+      l: () => setAddingList(true),
+      '/': () => setSearchOpen(true),
+      e: () => setEditing(true),
+    },
+    !!board && !openCardId,
+  )
 
-  const visible = (list: List) => cardsOf(list.id).filter((c) => matches(c, query))
+  if (!board) return <MissingBoard id={id} />
+
+  const visible = (list: List) => cardsOf(list.id).filter((c) => matches(c, filter))
+  const filtering = filter !== NO_FILTER && (!!filter.query || filter.labels.length > 0 || filter.priorities.length > 0 || filter.late)
+  const toggleIn = <T,>(values: T[], value: T) => (values.includes(value) ? values.filter((v) => v !== value) : [...values, value])
   const draggedCard = cardDrag.drag ? cards.find((c) => c.id === cardDrag.drag!.id) : undefined
   const draggedList = listDrag.drag ? lists.find((l) => l.id === listDrag.drag!.id) : undefined
   const shownCard = openCardId ? data.cards.find((c) => c.id === openCardId) : undefined
 
   return (
     <div className="board-page">
-      <div className="board-bg" style={boardStyle(board)} aria-hidden="true" />
+      <BoardBackdrop board={board} />
       <div className="board-bar">
         <Link to="/" className="icon-button board-bar-button" aria-label="Zur Übersicht" title="Zur Übersicht">
           <Icon name="arrowLeft" size={20} />
@@ -158,11 +193,29 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
             />
           )}
         </div>
+        <button
+          type="button"
+          className={`icon-button board-bar-button${filter.labels.length || filter.priorities.length || filter.late ? ' active' : ''}`}
+          aria-label="Filter"
+          title="Filter"
+          onClick={(e) => setFilterMenu(e.currentTarget)}
+        >
+          <Icon name="filter" size={19} />
+        </button>
         <button type="button" className="icon-button board-bar-button" aria-label="Board-Menü" title="Board-Menü" onClick={(e) => setMenu(e.currentTarget)}>
           <Icon name="more" size={20} />
         </button>
       </div>
 
+      {board.template && (
+        <div className="template-note">
+          <Icon name="star" size={16} />
+          Das ist eine Vorlage. Änderungen hier ändern die Vorlage.
+          <button type="button" onClick={() => setCopying(true)}>
+            Neues Board daraus
+          </button>
+        </div>
+      )}
       <div className={`lists${cardDrag.drag || listDrag.drag ? ' is-dragging' : ''}`} ref={scroller}>
         {lists.map((list) => {
           const listTarget = listDrag.drag?.target
@@ -171,12 +224,13 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
             <div key={list.id} className="list-slot">
               {listTarget && listTarget.beforeId === list.id && <div className="list-drop" aria-hidden="true" />}
               <ListColumn
+                board={board}
                 list={list}
                 lists={lists}
                 cards={visible(list)}
                 allCards={cards}
                 total={cardsOf(list.id).length}
-                filtered={!!query}
+                filtered={filtering}
                 lifted={listDrag.drag?.id === list.id}
                 draggedCardId={cardDrag.drag?.id ?? null}
                 cardTarget={cardTarget}
@@ -208,7 +262,7 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
 
       {cardDrag.drag && draggedCard && (
         <div className="drag-ghost" style={{ width: cardDrag.drag.width, transform: `translate(${cardDrag.drag.x - cardDrag.drag.dx}px, ${cardDrag.drag.y - cardDrag.drag.dy}px) rotate(3deg)` }} aria-hidden="true">
-          <CardTile card={draggedCard} />
+          <CardTile card={draggedCard} board={board} />
         </div>
       )}
       {listDrag.drag && draggedList && (
@@ -224,6 +278,51 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
         </div>
       )}
 
+      {filterMenu && (
+        <Menu anchor={filterMenu} onClose={() => setFilterMenu(null)} items={filtering ? [{ icon: 'close', label: 'Filter zurücksetzen', onSelect: () => setFilter(NO_FILTER) }] : []}>
+          <div className="filter-panel">
+            <span className="prop-label">Labels</span>
+            <div className="label-toggles">
+              {(board.labels ?? []).map((label) => {
+                const on = filter.labels.includes(label.id)
+                return (
+                  <button key={label.id} type="button" className={`label-toggle${on ? ' on' : ''}`} style={{ '--label': label.color } as CSSProperties} aria-pressed={on} onClick={() => setFilter((f) => ({ ...f, labels: toggleIn(f.labels, label.id) }))}>
+                    {label.name || '\u00a0'}
+                  </button>
+                )
+              })}
+              {!board.labels?.length && <span className="muted small">Noch keine Labels.</span>}
+            </div>
+            <span className="prop-label">Priorität</span>
+            <div className="label-toggles">
+              {([1, 2, 3, 0] as const).map((p) => {
+                const on = filter.priorities.includes(p)
+                return (
+                  <button key={p} type="button" className={`label-toggle prio-filter-${p}${on ? ' on' : ''}`} aria-pressed={on} onClick={() => setFilter((f) => ({ ...f, priorities: toggleIn(f.priorities, p) }))}>
+                    {p ? PRIORITY_LABEL[p] : 'Keine'}
+                  </button>
+                )
+              })}
+            </div>
+            <label className="check-field">
+              <input type="checkbox" checked={filter.late} onChange={(e) => setFilter((f) => ({ ...f, late: e.target.checked }))} />
+              Nur überfällig oder heute fällig
+            </label>
+          </div>
+        </Menu>
+      )}
+      {copying && (
+        <CopyBoardDialog
+          board={board}
+          onCancel={() => setCopying(false)}
+          onCopy={async (options) => {
+            setCopying(false)
+            const copy = await copyBoard(board, data, { ...options, groupId: board.template ? '' : undefined })
+            navigate(`/board/${copy.id}`)
+          }}
+        />
+      )}
+      {editLabels && <LabelsDialog board={board} onClose={() => setEditLabels(false)} />}
       {menu && (
         <Menu
           anchor={menu}
@@ -231,6 +330,13 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
           items={[
             { icon: 'palette', label: 'Name, Gruppe und Hintergrund', onSelect: () => setEditing(true) },
             { icon: 'plus', label: 'Liste hinzufügen', onSelect: () => setAddingList(true) },
+            { icon: 'filter', label: 'Labels verwalten', onSelect: () => setEditLabels(true) },
+            board.template
+              ? { icon: 'plus', label: 'Neues Board aus Vorlage', onSelect: () => setCopying(true) }
+              : { icon: 'board', label: 'Board kopieren …', onSelect: () => setCopying(true) },
+            board.template
+              ? { icon: 'restore', label: 'Keine Vorlage mehr', onSelect: () => void updateBoard(board, { template: undefined }) }
+              : { icon: 'star', label: 'Zur Vorlage machen', onSelect: () => void updateBoard(board, { template: true, starred: undefined }) },
             { icon: 'archive', label: archivedCount ? `Archiv (${archivedCount})` : 'Archiv', onSelect: () => setArchive(true) },
             'line',
             { icon: 'trash', label: 'Board löschen', danger: true, onSelect: () => setDeleting(true) },
@@ -243,7 +349,7 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
           groups={data.groups}
           onCancel={() => setEditing(false)}
           onSave={(values) => {
-            void updateBoard(board, { name: values.name, groupId: values.groupId, color: values.color, pattern: values.pattern })
+            void updateBoard(board, { name: values.name, groupId: values.groupId, color: values.color, pattern: values.pattern, image: values.image })
             setEditing(false)
           }}
         />
@@ -252,12 +358,13 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
       {deleting && (
         <ConfirmDialog
           message={`Board „${board.name}“ löschen?`}
-          detail="Alle Listen, Karten und Bilder darauf werden gelöscht, auch auf deinen anderen Geräten. Das lässt sich nicht rückgängig machen."
+          detail="Alle Listen, Karten und Bilder darauf werden gelöscht, auch auf deinen anderen Geräten. Direkt danach kannst du es noch rückgängig machen."
           confirmLabel="Board löschen"
           onCancel={() => setDeleting(false)}
           onConfirm={() => {
             setDeleting(false)
-            void deleteBoard(board, data).then(() => navigate('/', { replace: true }))
+            const before = { boards: [board], lists: data.lists.filter((l) => l.boardId === board.id), cards: data.cards.filter((c) => c.boardId === board.id) }
+            void undoable(`Board „${board.name}“ gelöscht`, before, () => deleteBoard(board, data)).then(() => navigate('/', { replace: true }))
           }}
         />
       )}
@@ -299,4 +406,22 @@ function AddList({ onAdd, onClose, onAdded }: { onAdd: (name: string) => void; o
       </div>
     </form>
   )
+}
+
+function BoardBackdrop({ board }: { board: Board }) {
+  const style = useBoardStyle(board)
+  return <div className="board-bg" style={style} aria-hidden="true" />
+}
+
+/** A board just made may not be in the snapshot yet; only a board that really is gone leads back. */
+function MissingBoard({ id }: { id: string }) {
+  const [gone, setGone] = useState(false)
+  useEffect(() => {
+    let alive = true
+    void getRecord('boards', id).then((record) => alive && setGone(!record || !!record.deleted))
+    return () => {
+      alive = false
+    }
+  }, [id])
+  return gone ? <Navigate to="/" replace /> : null
 }

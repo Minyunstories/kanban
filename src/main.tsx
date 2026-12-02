@@ -11,6 +11,7 @@ import { registerSW } from 'virtual:pwa-register'
 import { AppRoutes } from './App'
 import { announceUpdate, UpdateNotice } from './app/UpdateNotice'
 import { SyncProvider } from './sync/SyncProvider'
+import { UndoToast } from './ui/undo'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
@@ -18,6 +19,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <SyncProvider>
         <AppRoutes />
         <UpdateNotice />
+        <UndoToast />
       </SyncProvider>
     </HashRouter>
   </React.StrictMode>,
