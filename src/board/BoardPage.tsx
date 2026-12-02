@@ -9,12 +9,13 @@ import { PRIORITY_LABEL, type Board, type Card, type List } from '../model/types
 import { getRecord } from '../storage/db'
 import { copyBoard, createList, deleteBoard, moveCard, moveList, updateBoard } from '../storage/records'
 import { CopyBoardDialog } from './CopyBoardDialog'
+import { ImportDialog, importSummary } from './ImportDialog'
 import { useBoardStyle } from '../ui/background'
 import { ConfirmDialog } from '../ui/Dialogs'
 import { Icon } from '../ui/Icon'
 import { Menu } from '../ui/Menu'
 import { NEW_CARD_EVENT, useKeys } from '../ui/useKeys'
-import { undoable } from '../ui/undo'
+import { offerUndo, undoable } from '../ui/undo'
 import { beforeIdAt, useDrag } from '../ui/useDrag'
 import { ArchiveDialog } from './ArchiveDialog'
 import { BoardDialog } from './BoardDialog'
@@ -66,6 +67,7 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
   const [filterMenu, setFilterMenu] = useState<HTMLElement | null>(null)
   const [editLabels, setEditLabels] = useState(false)
   const [copying, setCopying] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [addingList, setAddingList] = useState(false)
 
@@ -322,6 +324,17 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
           }}
         />
       )}
+      {importing && (
+        <ImportDialog
+          boards={data.boards}
+          target={board}
+          onCancel={() => setImporting(false)}
+          onDone={(result) => {
+            setImporting(false)
+            offerUndo(importSummary(result), result.before)
+          }}
+        />
+      )}
       {editLabels && <LabelsDialog board={board} onClose={() => setEditLabels(false)} />}
       {menu && (
         <Menu
@@ -338,6 +351,7 @@ export function BoardPage({ data }: { data: KanbanSnapshot }) {
               ? { icon: 'restore', label: 'Keine Vorlage mehr', onSelect: () => void updateBoard(board, { template: undefined }) }
               : { icon: 'star', label: 'Zur Vorlage machen', onSelect: () => void updateBoard(board, { template: true, starred: undefined }) },
             { icon: 'archive', label: archivedCount ? `Archiv (${archivedCount})` : 'Archiv', onSelect: () => setArchive(true) },
+            { icon: 'download', label: board.importKey ? 'Projektstand aktualisieren' : 'Projektstand importieren', onSelect: () => setImporting(true) },
             'line',
             { icon: 'trash', label: 'Board löschen', danger: true, onSelect: () => setDeleting(true) },
           ]}

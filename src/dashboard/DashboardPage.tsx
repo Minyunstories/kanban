@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, type PointerEvent as ReactPointerEvent 
 import { useNavigate } from 'react-router-dom'
 import type { KanbanSnapshot } from '../app/useKanban'
 import { BoardDialog, type BoardValues } from '../board/BoardDialog'
+import { ImportDialog, importSummary } from '../board/ImportDialog'
 import { dueState } from '../lib/dates'
 import { recentBoards } from '../lib/recent'
 import { BOARD_COLORS, type Board, type Group } from '../model/types'
@@ -10,7 +11,7 @@ import { boardStyle, useBoardStyle } from '../ui/background'
 import { ConfirmDialog, PromptDialog } from '../ui/Dialogs'
 import { Icon } from '../ui/Icon'
 import { Menu } from '../ui/Menu'
-import { undoable } from '../ui/undo'
+import { offerUndo, undoable } from '../ui/undo'
 import { useDrag } from '../ui/useDrag'
 import { useKeys } from '../ui/useKeys'
 import './dashboard.css'
@@ -34,6 +35,7 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
   const navigate = useNavigate()
   const [newBoard, setNewBoard] = useState<{ groupId?: string } | null>(null)
   const [newGroup, setNewGroup] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [renaming, setRenaming] = useState<Group | null>(null)
   const [deleting, setDeleting] = useState<Group | null>(null)
   const [menu, setMenu] = useState<{ group: Group; anchor: HTMLElement } | null>(null)
@@ -144,6 +146,10 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
       <header className="page-head dashboard-head">
         <h1>Deine Boards</h1>
         <div className="dashboard-actions">
+          <button type="button" className="import-button" aria-label="Importieren" onClick={() => setImporting(true)} title="Projektstand aus einer Code-Session importieren">
+            <Icon name="download" size={18} />
+            <span>Importieren</span>
+          </button>
           <button type="button" onClick={() => setNewGroup(true)}>
             <Icon name="folder" size={18} />
             <span>Neue Gruppe</span>
@@ -271,6 +277,17 @@ export function DashboardPage({ data }: { data: KanbanSnapshot }) {
           suggestedColor={BOARD_COLORS[data.boards.length % BOARD_COLORS.length]}
           onSave={(values) => void save(values)}
           onCancel={() => setNewBoard(null)}
+        />
+      )}
+      {importing && (
+        <ImportDialog
+          boards={data.boards}
+          onCancel={() => setImporting(false)}
+          onDone={(result) => {
+            setImporting(false)
+            offerUndo(importSummary(result), result.before)
+            navigate(`/board/${result.board.id}`)
+          }}
         />
       )}
       {newGroup && (

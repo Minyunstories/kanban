@@ -35,6 +35,8 @@ export interface Board extends Base {
   labels?: Label[]
   /** Shown under „Vorlagen“; a new board can start as its copy. */
   template?: true
+  /** Set by an import (e.g. „github:Minyunstories/MyGame“): a later import of the same project updates this board. */
+  importKey?: string
 }
 
 export interface Label {
@@ -95,6 +97,8 @@ export interface Card extends Base {
   /** Ids of the board's labels. */
   labels?: string[]
   checklist?: CheckItem[]
+  /** Set by an import: the same key in a later import updates this card instead of adding one. */
+  importKey?: string
   /** Taken off the board, kept in the board's archive. */
   archived?: true
 }

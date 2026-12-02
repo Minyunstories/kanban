@@ -47,6 +47,11 @@ export function SettingsPage({ data }: { data: KanbanSnapshot }) {
             <strong>Listen:</strong> im Listenmenü einklappen oder ein Kartenlimit setzen (z. B. „In Arbeit“ höchstens 3). Zu viele Karten färben die Zahl rot.
           </li>
           <li>
+            <strong>Projektstand aus einer Code-Session:</strong> sag dort „Exportiere mir den aktuellen Stand für mein Kanban Board“ und füge den Block in der Übersicht unter
+            „Importieren“ ein. Ein späterer Export desselben Projekts aktualisiert das Board (Board-Menü „Projektstand aktualisieren“): Karten wandern in ihre neue Liste, erledigte
+            Punkte verschwinden ins Archiv, deine eigenen Karten bleiben.
+          </li>
+          <li>
             <strong>Teilen (Android):</strong> wenn die App installiert ist, im Teilen-Menü einer anderen App „Kanban“ wählen. Der Text wird zur Karte. Bilder lassen sich so leider nicht
             teilen, die fügst du in der Karte ein.
           </li>

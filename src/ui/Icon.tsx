@@ -54,6 +54,7 @@ const PATHS = {
   share: 'M12 4v11M8 8l4-4 4 4M5 13v6h14v-6',
   bold: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
   collapse: 'M9 4v16M15 4v16',
+  download: 'M12 4v11M8 11l4 4 4-4M5 15v4h14v-4',
 } as const
 
 export type IconName = keyof typeof PATHS

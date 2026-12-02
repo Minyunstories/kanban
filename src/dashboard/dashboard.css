@@ -258,6 +258,13 @@
     flex: 1;
     justify-content: center;
   }
+  .dashboard-actions .import-button {
+    flex: 0 0 44px;
+    padding: 0;
+  }
+  .dashboard-actions .import-button span {
+    display: none;
+  }
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.6rem;
