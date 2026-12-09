@@ -5,9 +5,10 @@ Mit `kanban.mjs` pflegt Claude in einer Code-Session die Boards der Kanban-App: 
 ## Einrichten (einmal)
 
 1. Auf GitHub einen **Fine-grained Token** anlegen: Repository access „Only select repositories“ → nur das Daten-Repo der App, Permissions → **Contents: Read and write**.
-2. Den Token dort hinterlegen, wo Claude arbeitet, als Umgebungsvariable `KANBAN_TOKEN`:
-   - Claude Code im Web/in der App: Projekt- bzw. Umgebungseinstellungen → Cloud-Umgebung → Umgebungsvariablen: `KANBAN_TOKEN=github_pat_…`
-   - Claude Code am eigenen Rechner: in der Shell (`export KANBAN_TOKEN=…`) oder in `~/.claude/settings.json` unter `"env"`.
+2. Den Token dort hinterlegen, wo Claude arbeitet. Das Skript sucht ihn in dieser Reihenfolge:
+   - Umgebungsvariable `KANBAN_TOKEN`, z. B. in der Cloud-Umgebung (Umgebungsvariablen: `KANBAN_TOKEN=github_pat_…`), in `~/.claude/settings.json` unter `"env"` oder per `export` im Shell-Profil.
+   - Datei `~/.config/kanban/token` mit dem Token als einziger Zeile (am eigenen Rechner). Ein anderer Ort geht über `KANBAN_TOKEN_FILE=/pfad/zur/datei`. Unter Linux/macOS am besten nur für dich lesbar: `chmod 600 ~/.config/kanban/token`.
+   Nie in ein Repo oder eine eingecheckte Datei schreiben.
 3. Optional `KANBAN_REPO=owner/repo`, wenn das Daten-Repo nicht `Minyunstories/KanbanContents` heißt.
 
 Das Netzwerk der Umgebung muss `raw.githubusercontent.com` (zum Laden des Skripts) und `api.github.com` erlauben.
