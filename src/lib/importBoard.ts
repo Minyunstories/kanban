@@ -160,6 +160,13 @@ const now = () => new Date().toISOString()
  * archived. Cards made by hand on the board, pictures and the board's look stay as they are.
  */
 export async function applyImport(plan: ImportPlan, data: AllRecords, target?: Board): Promise<ImportResult> {
+  const { changes, ...result } = planImport(plan, data, target)
+  await putMany(changes)
+  return result
+}
+
+/** The records applyImport writes, without writing them (updatedAt left empty). Also used by the Claude API. */
+export function planImport(plan: ImportPlan, data: AllRecords, target?: Board): ImportResult & { changes: AllRecords } {
   const before: Partial<AllRecords> = { groups: [], boards: [], lists: [], cards: [] }
   const changes: AllRecords = { groups: [], boards: [], lists: [], cards: [] }
   const stamp = now()
@@ -310,6 +317,5 @@ export async function applyImport(plan: ImportPlan, data: AllRecords, target?: B
     archived++
   }
 
-  await putMany(changes)
-  return { board, created, updated, moved, archived, newLists, before }
+  return { board, created, updated, moved, archived, newLists, before, changes }
 }
