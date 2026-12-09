@@ -18,7 +18,8 @@ export interface Snapshot {
 
 export async function readSnapshot(api: RemoteApi): Promise<Snapshot> {
   const head = await api.getHead()
-  if (!head) throw new GitHubError('not-found', 'Das Daten-Repository ist leer. Richte den Abgleich zuerst in der App ein.')
+  // GitHub answers 404 both for a missing branch and for a private repository it does not let you see.
+  if (!head) throw new GitHubError('auth', 'Das Daten-Repository ist nicht lesbar (kein Zugriff) oder hat den Branch nicht (KANBAN_BRANCH, Standard main)')
   const tree = await api.getTree(head.tree)
   if (!tree.has(MARKER_PATH)) throw new GitHubError('not-found', `Im Daten-Repository fehlt ${MARKER_PATH}. Ist es das Repository, das die Kanban-App abgleicht?`)
   const files = new Map<string, string>()

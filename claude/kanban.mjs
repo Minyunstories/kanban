@@ -11,10 +11,12 @@ function toBytes(data) {
 var GitHubError = class extends Error {
 	kind;
 	status;
-	constructor(kind, message, status) {
+	detail;
+	constructor(kind, message, status, detail) {
 		super(message);
 		this.kind = kind;
 		this.status = status;
+		this.detail = detail;
 		this.name = "GitHubError";
 	}
 };
@@ -34,17 +36,21 @@ var README = `# Kanban
 Dieses Repository enthält die Boards, Listen und Karten aus der Kanban-App. Die App schreibt und liest den Ordner \`kanban/\`.
 Die Daten sind normales JSON, angehängte Bilder liegen in \`kanban/bilder/\`. Alles bleibt auch ohne die App lesbar.
 `;
+/**
+* token '' sends no Authorization header (a proxy adds it, as in Claude's cloud sessions).
+* branch skips asking GitHub for the default branch (that request lies outside /repos/<owner>/<repo>/).
+*/
 function createGitHubApi(config) {
 	const doFetch = config.fetch ?? ((input, init) => fetch(input, init));
 	const root = `https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}`;
-	let branch;
+	let branch = config.branch;
 	async function request(method, path, body, okStatuses = []) {
 		let response;
 		try {
 			response = await doFetch(`${root}${path}`, {
 				method,
 				headers: {
-					Authorization: `Bearer ${config.token}`,
+					...config.token ? { Authorization: `Bearer ${config.token}` } : {},
 					Accept: "application/vnd.github+json",
 					"X-GitHub-Api-Version": "2022-11-28",
 					...body === void 0 ? {} : { "Content-Type": "application/json" }
@@ -64,7 +70,7 @@ function createGitHubApi(config) {
 		}
 		const { status } = response;
 		const detail = await response.json().catch(() => null);
-		throw new GitHubError(status === 429 || status === 403 && (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after") || /rate limit|abuse/i.test(detail?.message ?? "")) ? "rate-limit" : status === 401 || status === 403 ? "auth" : status === 404 ? "not-found" : "other", `GitHub antwortet mit ${status}`, status);
+		throw new GitHubError(status === 429 || status === 403 && (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after") || /rate limit|abuse/i.test(detail?.message ?? "")) ? "rate-limit" : status === 401 || status === 403 ? "auth" : status === 404 ? "not-found" : "other", `GitHub antwortet mit ${status}`, status, detail?.message);
 	}
 	async function defaultBranch() {
 		if (!branch) branch = (await request("GET", "")).data.default_branch || "main";
@@ -1261,7 +1267,7 @@ function importProject(data, text, boardRef) {
 // src/api/remote.ts
 async function readSnapshot(api) {
 	const head = await api.getHead();
-	if (!head) throw new GitHubError("not-found", "Das Daten-Repository ist leer. Richte den Abgleich zuerst in der App ein.");
+	if (!head) throw new GitHubError("auth", "Das Daten-Repository ist nicht lesbar (kein Zugriff) oder hat den Branch nicht (KANBAN_BRANCH, Standard main)");
 	const tree = await api.getTree(head.tree);
 	if (!tree.has("kanban/.minyunkanban.json")) throw new GitHubError("not-found", `Im Daten-Repository fehlt ${MARKER_PATH}. Ist es das Repository, das die Kanban-App abgleicht?`);
 	const files = /* @__PURE__ */ new Map();
@@ -1358,8 +1364,9 @@ var HELP = `Kanban-API für Claude (Version 1)
 
 Aufruf: node kanban.mjs <befehl> [optionen]
 Token:    KANBAN_TOKEN (Fine-grained Token, Contents: Read and write auf dem Daten-Repo),
-          sonst die Datei ~/.config/kanban/token (anderer Ort: KANBAN_TOKEN_FILE)
-Daten:    KANBAN_REPO (Standard: Minyunstories/KanbanContents)
+          sonst die Datei ~/.config/kanban/token (anderer Ort: KANBAN_TOKEN_FILE),
+          sonst ohne eigenen Header (ein Netzwerk-Secret der Cloud-Umgebung setzt ihn)
+Daten:    KANBAN_REPO (Standard: Minyunstories/KanbanContents), KANBAN_BRANCH (Standard: main)
 
 Lesen
   boards                                   alle Boards (id, name, group, key, offene Karten)
@@ -1567,21 +1574,25 @@ function findToken(env) {
 	}
 	return readFileSync(path, "utf8").split(/\r?\n/).map((line) => line.trim()).find(Boolean);
 }
+/** Without a token the requests go out without Authorization: a network secret of the session adds it. */
 function apiFromEnv(env) {
-	const token = findToken(env);
-	if (!token) throw new ApiError(`Kein Token: KANBAN_TOKEN setzen oder ihn in ${tokenFilePath(env) ?? "~/.config/kanban/token"} speichern (Fine-grained Token mit „Contents: Read and write“ auf dem Daten-Repo der Kanban-App).`);
+	const token = findToken(env) ?? "";
 	const [owner, repo] = (env.KANBAN_REPO?.trim() || "Minyunstories/KanbanContents").split("/");
 	if (!owner || !repo) throw new ApiError("KANBAN_REPO muss die Form owner/repo haben.");
 	return createGitHubApi({
 		owner,
 		repo,
-		token
+		token,
+		branch: env.KANBAN_BRANCH?.trim() || "main"
 	});
 }
+var NO_TOKEN_HINT = "Kein Token gefunden oder ohne Zugriff. Möglich sind: ein Netzwerk-Secret der Cloud-Umgebung (Bearer, Website api.github.com, Pfad /repos/<owner>/<daten-repo>/), die Umgebungsvariable KANBAN_TOKEN oder die Datei ~/.config/kanban/token. Der Token braucht „Contents: Read and write“ auf dem Daten-Repo.";
 function errorMessage(error) {
 	if (error instanceof GitHubError) {
-		if (error.kind === "auth") return `${error.message}: Token ungültig oder ohne Zugriff auf das Daten-Repo.`;
+		if (/not enabled for this session/i.test(error.detail ?? "")) return `${error.message}: Diese Claude-Session darf das Daten-Repo nicht erreichen. Füge Minyunstories/KanbanContents in den Projekteinstellungen als Repository hinzu (dann braucht es keinen Token), oder hinterlege den Token als KANBAN_TOKEN.`;
+		if (error.kind === "auth" || error.kind === "not-found" && error.status === 404) return `${error.message.replace(/\.$/, "")}. ${NO_TOKEN_HINT} Stimmt KANBAN_REPO (Standard Minyunstories/KanbanContents)?`;
 		if (error.kind === "not-found") return `${error.message}. Stimmen KANBAN_REPO und die Rechte des Tokens?`;
+		if (error.kind === "rate-limit") return `${error.message}: zu viele Anfragen, bitte später noch einmal.${error.detail ? ` (${error.detail})` : ""}`;
 		if (error.kind === "offline") return `${error.message} (api.github.com muss im Netzwerk erlaubt sein; hinter einem Proxy mit NODE_USE_ENV_PROXY=1 starten).`;
 	}
 	return error?.message ?? String(error);

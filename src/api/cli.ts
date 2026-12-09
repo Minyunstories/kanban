@@ -10,8 +10,9 @@ export const HELP = `Kanban-API für Claude (Version ${VERSION})
 
 Aufruf: node kanban.mjs <befehl> [optionen]
 Token:    KANBAN_TOKEN (Fine-grained Token, Contents: Read and write auf dem Daten-Repo),
-          sonst die Datei ~/.config/kanban/token (anderer Ort: KANBAN_TOKEN_FILE)
-Daten:    KANBAN_REPO (Standard: Minyunstories/KanbanContents)
+          sonst die Datei ~/.config/kanban/token (anderer Ort: KANBAN_TOKEN_FILE),
+          sonst ohne eigenen Header (ein Netzwerk-Secret der Cloud-Umgebung setzt ihn)
+Daten:    KANBAN_REPO (Standard: Minyunstories/KanbanContents), KANBAN_BRANCH (Standard: main)
 
 Lesen
   boards                                   alle Boards (id, name, group, key, offene Karten)
@@ -217,22 +218,25 @@ export function findToken(env: Record<string, string | undefined>): string | und
   return readFileSync(path, 'utf8').split(/\r?\n/).map((line) => line.trim()).find(Boolean)
 }
 
+/** Without a token the requests go out without Authorization: a network secret of the session adds it. */
 export function apiFromEnv(env: Record<string, string | undefined>): RemoteApi {
-  const token = findToken(env)
-  if (!token) {
-    throw new ApiError(
-      `Kein Token: KANBAN_TOKEN setzen oder ihn in ${tokenFilePath(env) ?? '~/.config/kanban/token'} speichern (Fine-grained Token mit „Contents: Read and write“ auf dem Daten-Repo der Kanban-App).`,
-    )
-  }
+  const token = findToken(env) ?? ''
   const [owner, repo] = (env.KANBAN_REPO?.trim() || 'Minyunstories/KanbanContents').split('/')
   if (!owner || !repo) throw new ApiError('KANBAN_REPO muss die Form owner/repo haben.')
-  return createGitHubApi({ owner, repo, token })
+  return createGitHubApi({ owner, repo, token, branch: env.KANBAN_BRANCH?.trim() || 'main' })
 }
+
+const NO_TOKEN_HINT =
+  'Kein Token gefunden oder ohne Zugriff. Möglich sind: ein Netzwerk-Secret der Cloud-Umgebung (Bearer, Website api.github.com, Pfad /repos/<owner>/<daten-repo>/), die Umgebungsvariable KANBAN_TOKEN oder die Datei ~/.config/kanban/token. Der Token braucht „Contents: Read and write“ auf dem Daten-Repo.'
 
 export function errorMessage(error: unknown): string {
   if (error instanceof GitHubError) {
-    if (error.kind === 'auth') return `${error.message}: Token ungültig oder ohne Zugriff auf das Daten-Repo.`
+    if (/not enabled for this session/i.test(error.detail ?? '')) {
+      return `${error.message}: Diese Claude-Session darf das Daten-Repo nicht erreichen. Füge ${'Minyunstories/KanbanContents'} in den Projekteinstellungen als Repository hinzu (dann braucht es keinen Token), oder hinterlege den Token als KANBAN_TOKEN.`
+    }
+    if (error.kind === 'auth' || (error.kind === 'not-found' && error.status === 404)) return `${error.message.replace(/\.$/, '')}. ${NO_TOKEN_HINT} Stimmt KANBAN_REPO (Standard Minyunstories/KanbanContents)?`
     if (error.kind === 'not-found') return `${error.message}. Stimmen KANBAN_REPO und die Rechte des Tokens?`
+    if (error.kind === 'rate-limit') return `${error.message}: zu viele Anfragen, bitte später noch einmal.${error.detail ? ` (${error.detail})` : ''}`
     if (error.kind === 'offline') return `${error.message} (api.github.com muss im Netzwerk erlaubt sein; hinter einem Proxy mit NODE_USE_ENV_PROXY=1 starten).`
   }
   return (error as Error)?.message ?? String(error)
