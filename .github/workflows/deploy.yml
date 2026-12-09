@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # claude/kanban.mjs is committed (Claude downloads it from the repo); it must match src/api/.
+      - run: npm run build:api && git diff --exit-code claude/
       # This file also lives in the private development repo. Tests and the
       # build run everywhere; only the public repo publishes to GitHub Pages.
       - if: github.repository == 'Minyunstories/Kanban'
