@@ -1357,8 +1357,9 @@ async function runOperation(api, operation, options) {
 var HELP = `Kanban-API für Claude (Version 1)
 
 Aufruf: node kanban.mjs <befehl> [optionen]
-Umgebung: KANBAN_TOKEN (Fine-grained Token, Contents: Read and write auf dem Daten-Repo),
-          KANBAN_REPO (Standard: Minyunstories/KanbanContents)
+Token:    KANBAN_TOKEN (Fine-grained Token, Contents: Read and write auf dem Daten-Repo),
+          sonst die Datei ~/.config/kanban/token (anderer Ort: KANBAN_TOKEN_FILE)
+Daten:    KANBAN_REPO (Standard: Minyunstories/KanbanContents)
 
 Lesen
   boards                                   alle Boards (id, name, group, key, offene Karten)
@@ -1549,9 +1550,26 @@ async function runCli(argv, context) {
 		default: throw new ApiError(`Unbekannter Befehl „${command}“. Hilfe: node kanban.mjs help`);
 	}
 }
+/** Where the token file is looked for: KANBAN_TOKEN_FILE, else ~/.config/kanban/token. */
+function tokenFilePath(env) {
+	if (env.KANBAN_TOKEN_FILE?.trim()) return env.KANBAN_TOKEN_FILE.trim();
+	const home = env.HOME?.trim() || env.USERPROFILE?.trim();
+	return home ? join(home, ".config", "kanban", "token") : void 0;
+}
+/** The token: KANBAN_TOKEN, else the first line of the token file. */
+function findToken(env) {
+	const fromEnv = env.KANBAN_TOKEN?.trim();
+	if (fromEnv) return fromEnv;
+	const path = tokenFilePath(env);
+	if (!path || !existsSync(path)) {
+		if (env.KANBAN_TOKEN_FILE?.trim()) throw new ApiError(`KANBAN_TOKEN_FILE zeigt auf ${path}, aber die Datei gibt es nicht.`);
+		return;
+	}
+	return readFileSync(path, "utf8").split(/\r?\n/).map((line) => line.trim()).find(Boolean);
+}
 function apiFromEnv(env) {
-	const token = env.KANBAN_TOKEN?.trim();
-	if (!token) throw new ApiError("KANBAN_TOKEN fehlt: ein Fine-grained Token mit „Contents: Read and write“ auf dem Daten-Repo der Kanban-App.");
+	const token = findToken(env);
+	if (!token) throw new ApiError(`Kein Token: KANBAN_TOKEN setzen oder ihn in ${tokenFilePath(env) ?? "~/.config/kanban/token"} speichern (Fine-grained Token mit „Contents: Read and write“ auf dem Daten-Repo der Kanban-App).`);
 	const [owner, repo] = (env.KANBAN_REPO?.trim() || "Minyunstories/KanbanContents").split("/");
 	if (!owner || !repo) throw new ApiError("KANBAN_REPO muss die Form owner/repo haben.");
 	return createGitHubApi({

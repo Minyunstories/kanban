@@ -6,7 +6,7 @@ import type { Board, Card, List } from '../model/types'
 import { createFakeGitHub } from '../sync/fakeGitHub'
 import { filesToRecords, MARKER_PATH, recordsToFiles, type AllRecords } from '../sync/files'
 import type { RemoteApi } from '../sync/github'
-import { projectKey, runCli } from './cli'
+import { findToken, projectKey, runCli } from './cli'
 
 const T = '2026-12-01T10:00:00.000Z'
 
@@ -142,5 +142,18 @@ describe('Claude API', () => {
     expect(projectKey(join(root, 'Assets', 'Scripts'))).toBe('github:Minyunstories/MyGame')
     writeFileSync(join(root, '.git', 'config'), '[remote "origin"]\n\turl = git@github.com:Someone/other-repo\n')
     expect(projectKey(root)).toBe('github:Someone/other-repo')
+  })
+
+  it('reads the token from the environment, else from a file', () => {
+    const home = mkdtempSync(join(tmpdir(), 'kanban-home-'))
+    expect(findToken({ HOME: home })).toBeUndefined()
+    mkdirSync(join(home, '.config', 'kanban'), { recursive: true })
+    writeFileSync(join(home, '.config', 'kanban', 'token'), '\n  github_pat_datei  \n')
+    expect(findToken({ HOME: home })).toBe('github_pat_datei')
+    expect(findToken({ HOME: home, KANBAN_TOKEN: 'github_pat_env' })).toBe('github_pat_env')
+    const other = join(home, 'anderswo.txt')
+    writeFileSync(other, 'github_pat_anders')
+    expect(findToken({ HOME: home, KANBAN_TOKEN_FILE: other })).toBe('github_pat_anders')
+    expect(() => findToken({ KANBAN_TOKEN_FILE: join(home, 'fehlt') })).toThrow(/gibt es nicht/)
   })
 })
