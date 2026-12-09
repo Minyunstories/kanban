@@ -6,7 +6,8 @@ import type { Board, Card, List } from '../model/types'
 import { createFakeGitHub } from '../sync/fakeGitHub'
 import { filesToRecords, MARKER_PATH, recordsToFiles, type AllRecords } from '../sync/files'
 import type { RemoteApi } from '../sync/github'
-import { findToken, projectKey, runCli } from './cli'
+import { apiFromEnv, findToken, projectKey, runCli } from './cli'
+import { vi } from 'vitest'
 
 const T = '2026-12-01T10:00:00.000Z'
 
@@ -155,5 +156,29 @@ describe('Claude API', () => {
     writeFileSync(other, 'github_pat_anders')
     expect(findToken({ HOME: home, KANBAN_TOKEN_FILE: other })).toBe('github_pat_anders')
     expect(() => findToken({ KANBAN_TOKEN_FILE: join(home, 'fehlt') })).toThrow(/gibt es nicht/)
+  })
+
+  it('without a token sends no Authorization and stays under /repos/<owner>/<repo>/ (for a network secret)', async () => {
+    const calls: { url: string; headers: Record<string, string> }[] = []
+    const fake = vi.fn(async (url: string, init: { headers: Record<string, string> }) => {
+      calls.push({ url, headers: init.headers })
+      return new Response(JSON.stringify(url.includes('/git/ref/') ? { object: { sha: 'c1' } } : { tree: { sha: 't1' } }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fake)
+    try {
+      const home = mkdtempSync(join(tmpdir(), 'kanban-empty-'))
+      await apiFromEnv({ HOME: home }).getHead()
+      expect(calls.map((c) => c.url)).toEqual([
+        'https://api.github.com/repos/Minyunstories/KanbanContents/git/ref/heads/main',
+        'https://api.github.com/repos/Minyunstories/KanbanContents/git/commits/c1',
+      ])
+      expect(calls.every((c) => !('Authorization' in c.headers))).toBe(true)
+      calls.length = 0
+      await apiFromEnv({ HOME: home, KANBAN_TOKEN: 'github_pat_x', KANBAN_BRANCH: 'daten' }).getHead()
+      expect(calls[0].url).toMatch(/\/git\/ref\/heads\/daten$/)
+      expect(calls[0].headers.Authorization).toBe('Bearer github_pat_x')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

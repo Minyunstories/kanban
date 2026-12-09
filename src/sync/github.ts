@@ -8,6 +8,8 @@ export class GitHubError extends Error {
     readonly kind: GitHubErrorKind,
     message: string,
     readonly status?: number,
+    /** GitHub's (or a proxy's) own explanation, when it sent one. */
+    readonly detail?: string,
   ) {
     super(message)
     this.name = 'GitHubError'
@@ -60,10 +62,14 @@ Dieses Repository enthält die Boards, Listen und Karten aus der Kanban-App. Die
 Die Daten sind normales JSON, angehängte Bilder liegen in \`kanban/bilder/\`. Alles bleibt auch ohne die App lesbar.
 `
 
-export function createGitHubApi(config: { owner: string; repo: string; token: string; fetch?: typeof fetch }): RemoteApi {
+/**
+ * token '' sends no Authorization header (a proxy adds it, as in Claude's cloud sessions).
+ * branch skips asking GitHub for the default branch (that request lies outside /repos/<owner>/<repo>/).
+ */
+export function createGitHubApi(config: { owner: string; repo: string; token: string; branch?: string; fetch?: typeof fetch }): RemoteApi {
   const doFetch = config.fetch ?? ((input, init) => fetch(input, init))
   const root = `https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}`
-  let branch: string | undefined
+  let branch: string | undefined = config.branch
 
   async function request<T>(method: string, path: string, body?: unknown, okStatuses: number[] = []): Promise<{ status: number; data: T }> {
     let response: Response
@@ -71,7 +77,7 @@ export function createGitHubApi(config: { owner: string; repo: string; token: st
       response = await doFetch(`${root}${path}`, {
         method,
         headers: {
-          Authorization: `Bearer ${config.token}`,
+          ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}),
           Accept: 'application/vnd.github+json',
           'X-GitHub-Api-Version': '2022-11-28',
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -96,7 +102,7 @@ export function createGitHubApi(config: { owner: string; repo: string; token: st
           response.headers.has('retry-after') ||
           /rate limit|abuse/i.test(detail?.message ?? '')))
     const kind: GitHubErrorKind = limited ? 'rate-limit' : status === 401 || status === 403 ? 'auth' : status === 404 ? 'not-found' : 'other'
-    throw new GitHubError(kind, `GitHub antwortet mit ${status}`, status)
+    throw new GitHubError(kind, `GitHub antwortet mit ${status}`, status, detail?.message)
   }
 
   async function defaultBranch(): Promise<string> {

@@ -4,14 +4,19 @@ Mit `kanban.mjs` pflegt Claude in einer Code-Session die Boards der Kanban-App: 
 
 ## Einrichten (einmal)
 
-1. Auf GitHub einen **Fine-grained Token** anlegen: Repository access „Only select repositories“ → nur das Daten-Repo der App, Permissions → **Contents: Read and write**.
-2. Den Token dort hinterlegen, wo Claude arbeitet. Das Skript sucht ihn in dieser Reihenfolge:
-   - Umgebungsvariable `KANBAN_TOKEN`, z. B. in der Cloud-Umgebung (Umgebungsvariablen: `KANBAN_TOKEN=github_pat_…`), in `~/.claude/settings.json` unter `"env"` oder per `export` im Shell-Profil.
-   - Datei `~/.config/kanban/token` mit dem Token als einziger Zeile (am eigenen Rechner). Ein anderer Ort geht über `KANBAN_TOKEN_FILE=/pfad/zur/datei`. Unter Linux/macOS am besten nur für dich lesbar: `chmod 600 ~/.config/kanban/token`.
-   Nie in ein Repo oder eine eingecheckte Datei schreiben.
-3. Optional `KANBAN_REPO=owner/repo`, wenn das Daten-Repo nicht `Minyunstories/KanbanContents` heißt.
+**Claude Code im Web / in der App (Cloud-Sessions):** Kein Token nötig. Füge das Daten-Repo (`Minyunstories/KanbanContents`) in den Projekteinstellungen als Repository hinzu. Die Cloud-Session reicht GitHub-Anfragen nur für Repositories durch, die ihr zugeordnet sind, und setzt die Anmeldung dann selbst; ein eigener Token oder ein Netzwerk-Secret für api.github.com wird für andere Repositories abgewiesen („GitHub access to this repository is not enabled for this session“). Das Skript schickt ohne Token keinen eigenen Header.
 
-Das Netzwerk der Umgebung muss `raw.githubusercontent.com` (zum Laden des Skripts) und `api.github.com` erlauben.
+**Claude Code am eigenen Rechner:**
+
+1. Auf GitHub einen **Fine-grained Token** anlegen: Repository access „Only select repositories“ → nur das Daten-Repo der App, Permissions → **Contents: Read and write**.
+2. Das Skript sucht ihn in dieser Reihenfolge:
+   - Umgebungsvariable `KANBAN_TOKEN`, z. B. in `~/.claude/settings.json` unter `"env"` oder per `export` im Shell-Profil.
+   - Datei `~/.config/kanban/token` mit dem Token als einziger Zeile. Ein anderer Ort geht über `KANBAN_TOKEN_FILE=/pfad/zur/datei`. Am besten nur für dich lesbar: `chmod 600 ~/.config/kanban/token`.
+   Nie in ein Repo oder eine eingecheckte Datei schreiben.
+
+Optional: `KANBAN_REPO=owner/repo` (Standard `Minyunstories/KanbanContents`), `KANBAN_BRANCH` (Standard `main`).
+
+Das Netzwerk muss `raw.githubusercontent.com` (zum Laden des Skripts) und `api.github.com` erlauben.
 
 ## Benutzung (für Claude)
 
