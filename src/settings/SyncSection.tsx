@@ -26,7 +26,7 @@ export function SyncSection() {
     const parsed = parseRepository(repository)
     const useToken = token.trim() || saved?.token || ''
     if (!parsed) {
-      setMessage({ ok: false, text: 'Gib das Repository als „Name/Repository“ oder als GitHub-Link an.' })
+      setMessage({ ok: false, text: 'Gib den Link zu deinem GitHub-Repository an.' })
       return null
     }
     if (!useToken) {
@@ -79,7 +79,7 @@ export function SyncSection() {
         <input
           type="text"
           value={repository}
-          placeholder="z. B. Minyunstories/KanbanContents"
+          placeholder="Link zu deinem Repository"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}

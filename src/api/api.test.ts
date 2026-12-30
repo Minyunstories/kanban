@@ -6,7 +6,7 @@ import type { Board, Card, List } from '../model/types'
 import { createFakeGitHub } from '../sync/fakeGitHub'
 import { filesToRecords, MARKER_PATH, recordsToFiles, type AllRecords } from '../sync/files'
 import type { RemoteApi } from '../sync/github'
-import { apiFromEnv, findToken, projectKey, runCli } from './cli'
+import { apiFromEnv, findRepository, findToken, projectKey, runCli } from './cli'
 import { vi } from 'vitest'
 
 const T = '2026-12-01T10:00:00.000Z'
@@ -158,6 +158,16 @@ describe('Claude API', () => {
     expect(() => findToken({ KANBAN_TOKEN_FILE: join(home, 'fehlt') })).toThrow(/gibt es nicht/)
   })
 
+  it('reads the data repository from the environment, else from a file, and never guesses it', () => {
+    const home = mkdtempSync(join(tmpdir(), 'kanban-repo-'))
+    expect(() => findRepository({ HOME: home })).toThrow(/KANBAN_REPO/)
+    mkdirSync(join(home, '.config', 'kanban'), { recursive: true })
+    writeFileSync(join(home, '.config', 'kanban', 'repo'), '\n  jemand/datei  \n')
+    expect(findRepository({ HOME: home })).toEqual({ owner: 'jemand', repo: 'datei' })
+    expect(findRepository({ HOME: home, KANBAN_REPO: 'jemand/umgebung' })).toEqual({ owner: 'jemand', repo: 'umgebung' })
+    expect(() => findRepository({ KANBAN_REPO: 'ohne-schraegstrich' })).toThrow(/owner\/repo/)
+  })
+
   it('without a token sends no Authorization and stays under /repos/<owner>/<repo>/ (for a network secret)', async () => {
     const calls: { url: string; headers: Record<string, string> }[] = []
     const fake = vi.fn(async (url: string, init: { headers: Record<string, string> }) => {
@@ -167,14 +177,14 @@ describe('Claude API', () => {
     vi.stubGlobal('fetch', fake)
     try {
       const home = mkdtempSync(join(tmpdir(), 'kanban-empty-'))
-      await apiFromEnv({ HOME: home }).getHead()
+      await apiFromEnv({ HOME: home, KANBAN_REPO: 'jemand/meine-boards' }).getHead()
       expect(calls.map((c) => c.url)).toEqual([
-        'https://api.github.com/repos/Minyunstories/KanbanContents/git/ref/heads/main',
-        'https://api.github.com/repos/Minyunstories/KanbanContents/git/commits/c1',
+        'https://api.github.com/repos/jemand/meine-boards/git/ref/heads/main',
+        'https://api.github.com/repos/jemand/meine-boards/git/commits/c1',
       ])
       expect(calls.every((c) => !('Authorization' in c.headers))).toBe(true)
       calls.length = 0
-      await apiFromEnv({ HOME: home, KANBAN_TOKEN: 'github_pat_x', KANBAN_BRANCH: 'daten' }).getHead()
+      await apiFromEnv({ HOME: home, KANBAN_REPO: 'jemand/meine-boards', KANBAN_TOKEN: 'github_pat_x', KANBAN_BRANCH: 'daten' }).getHead()
       expect(calls[0].url).toMatch(/\/git\/ref\/heads\/daten$/)
       expect(calls[0].headers.Authorization).toBe('Bearer github_pat_x')
     } finally {

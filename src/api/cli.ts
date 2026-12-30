@@ -12,7 +12,8 @@ Aufruf: node kanban.mjs <befehl> [optionen]
 Token:    KANBAN_TOKEN (Fine-grained Token, Contents: Read and write auf dem Daten-Repo),
           sonst die Datei ~/.config/kanban/token (anderer Ort: KANBAN_TOKEN_FILE),
           sonst ohne eigenen Header (ein Netzwerk-Secret der Cloud-Umgebung setzt ihn)
-Daten:    KANBAN_REPO (Standard: Minyunstories/KanbanContents), KANBAN_BRANCH (Standard: main)
+Daten:    KANBAN_REPO (owner/repo des Daten-Repos), sonst die Datei ~/.config/kanban/repo,
+          KANBAN_BRANCH (Standard: main)
 
 Lesen
   boards                                   alle Boards (id, name, group, key, offene Karten)
@@ -215,14 +216,28 @@ export function findToken(env: Record<string, string | undefined>): string | und
     if (env.KANBAN_TOKEN_FILE?.trim()) throw new ApiError(`KANBAN_TOKEN_FILE zeigt auf ${path}, aber die Datei gibt es nicht.`)
     return undefined
   }
+  return firstLine(path)
+}
+
+function firstLine(path: string): string | undefined {
   return readFileSync(path, 'utf8').split(/\r?\n/).map((line) => line.trim()).find(Boolean)
+}
+
+/** The data repository: KANBAN_REPO, else the first line of ~/.config/kanban/repo. Never named here: this code is public, the repository is not. */
+export function findRepository(env: Record<string, string | undefined>): { owner: string; repo: string } {
+  const home = env.HOME?.trim() || env.USERPROFILE?.trim()
+  const path = home ? join(home, '.config', 'kanban', 'repo') : undefined
+  const value = env.KANBAN_REPO?.trim() || (path && existsSync(path) ? firstLine(path) : undefined)
+  if (!value) throw new ApiError('Das Daten-Repo ist nicht angegeben. Hinterlege es als KANBAN_REPO=owner/repo oder in der Datei ~/.config/kanban/repo.')
+  const [owner, repo, ...rest] = value.split('/')
+  if (!owner || !repo || rest.length > 0) throw new ApiError('KANBAN_REPO muss die Form owner/repo haben.')
+  return { owner, repo }
 }
 
 /** Without a token the requests go out without Authorization: a network secret of the session adds it. */
 export function apiFromEnv(env: Record<string, string | undefined>): RemoteApi {
   const token = findToken(env) ?? ''
-  const [owner, repo] = (env.KANBAN_REPO?.trim() || 'Minyunstories/KanbanContents').split('/')
-  if (!owner || !repo) throw new ApiError('KANBAN_REPO muss die Form owner/repo haben.')
+  const { owner, repo } = findRepository(env)
   return createGitHubApi({ owner, repo, token, branch: env.KANBAN_BRANCH?.trim() || 'main' })
 }
 
@@ -232,9 +247,9 @@ const NO_TOKEN_HINT =
 export function errorMessage(error: unknown): string {
   if (error instanceof GitHubError) {
     if (/not enabled for this session/i.test(error.detail ?? '')) {
-      return `${error.message}: Diese Claude-Session darf das Daten-Repo nicht erreichen. Füge ${'Minyunstories/KanbanContents'} in den Projekteinstellungen als Repository hinzu (dann braucht es keinen Token), oder hinterlege den Token als KANBAN_TOKEN.`
+      return `${error.message}: Diese Claude-Session darf das Daten-Repo nicht erreichen. Füge das Daten-Repo (KANBAN_REPO) in den Projekteinstellungen als Repository hinzu (dann braucht es keinen Token), oder hinterlege den Token als KANBAN_TOKEN.`
     }
-    if (error.kind === 'auth' || (error.kind === 'not-found' && error.status === 404)) return `${error.message.replace(/\.$/, '')}. ${NO_TOKEN_HINT} Stimmt KANBAN_REPO (Standard Minyunstories/KanbanContents)?`
+    if (error.kind === 'auth' || (error.kind === 'not-found' && error.status === 404)) return `${error.message.replace(/\.$/, '')}. ${NO_TOKEN_HINT} Stimmt KANBAN_REPO?`
     if (error.kind === 'not-found') return `${error.message}. Stimmen KANBAN_REPO und die Rechte des Tokens?`
     if (error.kind === 'rate-limit') return `${error.message}: zu viele Anfragen, bitte später noch einmal.${error.detail ? ` (${error.detail})` : ''}`
     if (error.kind === 'offline') return `${error.message} (api.github.com muss im Netzwerk erlaubt sein; hinter einem Proxy mit NODE_USE_ENV_PROXY=1 starten).`
